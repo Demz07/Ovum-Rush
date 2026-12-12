@@ -297,7 +297,8 @@
       z-index: 40;
       opacity: 1;
       pointer-events: auto;
-      clip-path: inset(0 50% 0 50%);
+      /* Open as a horizontal slit that expands upward and downward. */
+      clip-path: inset(50% 0 50% 0);
       transition: none;
     }
     #titleScreen.menu-reveal-open {
