@@ -649,6 +649,32 @@
       color: #000000;
       border-color: #ffffff;
     }
+    .powerup-button {
+      position: absolute;
+      right: max(15px, env(safe-area-inset-right));
+      bottom: calc(max(14px, env(safe-area-inset-bottom)) + 92px);
+      width: 74px;
+      min-height: 76px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      pointer-events: auto;
+      border: 2px solid #5c5662;
+      background: rgba(6, 5, 8, .92);
+      color: #aaa;
+      box-shadow: 0 4px 0 #1f1b24;
+      font: 6px/1.35 var(--px);
+      touch-action: manipulation;
+    }
+    .powerup-button.ready { border-color: var(--c-green); color: var(--c-green); animation: powerupPulse 1.1s ease-in-out infinite; }
+    .powerup-button[data-kind="stun"] { border-color: var(--c-red); color: var(--c-red); }
+    .powerup-button:disabled { opacity: .62; cursor: default; }
+    .powerup-button canvas { width: 32px; height: 32px; image-rendering: pixelated; }
+    @keyframes powerupPulse {
+      50% { box-shadow: 0 0 14px rgba(125,255,179,.48), 0 4px 0 #1f1b24; }
+    }
 
     /* Procedural Pixel Joystick Controller */
     .controller-controls {
@@ -1012,6 +1038,10 @@
       </svg>
       <span>BOOST</span>
     </button>
+    <button id="powerupButton" class="powerup-button" type="button" disabled aria-label="No power-up collected" title="Collect a race power-up">
+      <canvas id="powerupIcon" width="34" height="34" aria-hidden="true"></canvas>
+      <span id="powerupLabel">EMPTY</span>
+    </button>
   </div>
 
   <!-- ==================== COUNTDOWN / VICTORY BANNER ==================== -->
@@ -1087,6 +1117,13 @@
         }
       }
       function sfxBoost() { playTone(150, 390, 0.14, 'triangle', 0.075); }
+      function sfxPowerPickup() {
+        playTone(520, 820, 0.12, 'triangle', 0.075);
+        playTone(820, 1120, 0.16, 'square', 0.05, 0.06);
+      }
+      function sfxPowerStun() {
+        playTone(260, 95, 0.2, 'sawtooth', 0.075);
+      }
       function sfxBump() {
         const now = performance.now();
         if (now - lastBumpSfxAt < 180) return;
@@ -1127,7 +1164,7 @@
       let vw = 0;
       let vh = 0;
 
-      const WORLD_W = 1950;
+      const WORLD_W = 2600;
       const WORLD_H = 980;
       const CANAL_STEP = 12;
 
@@ -1338,6 +1375,8 @@
       let tissueFolds = [];
       let foldCircles = [];
       let fluidMotes = [];
+      let powerUps = [];
+      let powerupBursts = [];
 
       function distToSegment(px, py, ax, ay, bx, by) {
         const vx = bx - ax;
@@ -1363,6 +1402,8 @@
         tissueFolds = [];
         foldCircles = [];
         fluidMotes = [];
+        powerUps = [];
+        powerupBursts = [];
 
         const p1 = rand() * Math.PI * 2;
         const p2 = rand() * Math.PI * 2;
@@ -1459,6 +1500,28 @@
           for (let k = 0; k < lobes.length; k++) foldCircles.push(lobes[k]);
         }
 
+        // Alternating boost and stun pickups are seeded with the race layout.
+        powerUps = [];
+        const pickupCount = 8;
+        for (let i = 0; i < pickupCount; i++) {
+          const x = startPos.x + (eggCell.x - startPos.x) * ((i + 1) / (pickupCount + 1));
+          const centerY = canalCenterY(x);
+          const halfWidth = canalHalfWidth(x);
+          let y = centerY;
+          for (let attempt = 0; attempt < 8; attempt++) {
+            y = centerY + (rand() - 0.5) * halfWidth * 0.72;
+            if (foldCircles.every(fold => Math.hypot(fold.x - x, fold.y - y) > fold.r + 24)) break;
+          }
+          powerUps.push({
+            id: i,
+            type: i % 2 === 0 ? 'boost' : 'stun',
+            x,
+            y,
+            phase: rand() * Math.PI * 2,
+            active: true
+          });
+        }
+
         for (let i = 0; i < 190; i++) {
           const mx = 40 + rand() * (WORLD_W - 80);
           const cy = canalCenterY(mx);
@@ -1504,6 +1567,9 @@
           atp: 100,
           boosting: false,
           boostLocked: false,
+          powerup: null,
+          powerBoostTimer: 0,
+          stunTimer: 0,
           slipstream: false,
           visualAngle: 0,
           anchorX: x - 3.2,
@@ -1631,6 +1697,20 @@
           return;
         }
 
+        racer.powerBoostTimer = Math.max(0, racer.powerBoostTimer - dt);
+        if (racer.stunTimer > 0) {
+          racer.stunTimer = Math.max(0, racer.stunTimer - dt);
+          racer.boosting = false;
+          racer.atp = Math.min(100, racer.atp + 8 * dt);
+          racer.vx *= Math.exp(-12 * dt);
+          racer.vy *= Math.exp(-12 * dt);
+          racer.x += racer.vx * dt;
+          racer.y += racer.vy * dt;
+          racer.phase += 5 * dt;
+          updateSpine(racer, dt);
+          return;
+        }
+
         racer.slipstream = false;
         racers.forEach((other) => {
           if (other.id === racer.id) return;
@@ -1687,7 +1767,7 @@
         racer.phase += beatFreq * dt;
 
         const strokePulse = 1.0 + 0.14 * Math.cos(racer.phase * 2.0);
-        const boostMult = racer.boosting ? 1.65 : (racer.slipstream ? 1.22 : 1.0);
+        const boostMult = (racer.boosting ? 1.65 : (racer.slipstream ? 1.22 : 1.0)) * (racer.powerBoostTimer > 0 ? 1.85 : 1.0);
         const baseThrust = (56.0 + racer.effort * 142.0) * strokePulse * boostMult;
 
         racer.vx += Math.cos(racer.angle) * baseThrust * dt;
@@ -1892,6 +1972,11 @@
       const hudEq = document.getElementById('hudEq');
       const hudSfxBtn = document.getElementById('hudSfxBtn');
       const hudExitBtn = document.getElementById('hudExitBtn');
+      const powerupButton = document.getElementById('powerupButton');
+      const powerupIcon = document.getElementById('powerupIcon');
+      const powerupIconCtx = powerupIcon.getContext('2d');
+      const powerupLabel = document.getElementById('powerupLabel');
+      let powerupRequestPending = false;
       const atpFill = document.getElementById('atpFill');
       const draftTag = document.getElementById('draftTag');
 
@@ -2481,7 +2566,144 @@
         hostConns.forEach((conn) => { if (conn.open) conn.send(msg); });
       }
 
+      function drawProceduralPowerIcon(target, x, y, size, kind, time, dim = false) {
+        const unit = size / 11;
+        const ring = kind === 'boost' ? '#7dffb3' : kind === 'stun' ? '#ff6b7a' : '#77717e';
+        const face = kind === 'boost' ? '#ffe680' : '#fff4cc';
+        const glyph = kind === 'boost'
+          ? ['0000100','0000110','1111111','1111111','0000110','0000100','0000000']
+          : ['0001100','0011000','0110000','1111111','0001100','0011000','0110000'];
+        target.save();
+        target.globalAlpha = dim ? 0.42 : 1;
+        if (kind) {
+          const glow = target.createRadialGradient(x, y, 1, x, y, size * 0.62);
+          glow.addColorStop(0, kind === 'boost' ? 'rgba(125,255,179,.26)' : 'rgba(255,107,122,.25)');
+          glow.addColorStop(1, 'rgba(0,0,0,0)');
+          target.globalCompositeOperation = 'lighter';
+          target.fillStyle = glow;
+          target.beginPath(); target.arc(x, y, size * 0.62, 0, Math.PI * 2); target.fill();
+          target.globalCompositeOperation = 'source-over';
+        }
+        const pitch = unit;
+        for (let row = -4; row <= 4; row++) {
+          for (let col = -4; col <= 4; col++) {
+            const d = Math.hypot(row, col);
+            if (d > 4.25) continue;
+            target.fillStyle = d > 3.55 ? ring : '#08070a';
+            target.fillRect(Math.round(x + col * pitch), Math.round(y + row * pitch), Math.max(1, Math.ceil(pitch)), Math.max(1, Math.ceil(pitch)));
+          }
+        }
+        if (kind) {
+          for (let row = 0; row < 7; row++) {
+            for (let col = 0; col < 7; col++) {
+              if (glyph[row][col] !== '1') continue;
+              target.fillStyle = (kind === 'boost' && row === 3) || (kind === 'stun' && (row + col) % 3 === 0) ? face : ring;
+              target.fillRect(
+                Math.round(x + (col - 3) * pitch * 0.72),
+                Math.round(y + (row - 3) * pitch * 0.72),
+                Math.max(1, Math.ceil(pitch * 0.68)),
+                Math.max(1, Math.ceil(pitch * 0.68))
+              );
+            }
+          }
+          const orbit = time * 2.8;
+          target.fillStyle = face;
+          for (let i = 0; i < 4; i++) {
+            const a = orbit + i * Math.PI * 0.5;
+            target.fillRect(Math.round(x + Math.cos(a) * size * 0.49), Math.round(y + Math.sin(a) * size * 0.49), 1, 1);
+          }
+        } else {
+          target.fillStyle = '#b9b3bf';
+          target.fillRect(Math.round(x - pitch * 1.5), Math.round(y - pitch * 0.5), Math.max(1, Math.ceil(pitch * 3)), Math.max(1, Math.ceil(pitch)));
+          target.fillRect(Math.round(x - pitch * 0.5), Math.round(y - pitch * 1.5), Math.max(1, Math.ceil(pitch)), Math.max(1, Math.ceil(pitch * 3)));
+        }
+        target.restore();
+      }
+
+      function updatePowerupHud() {
+        const me = racers.get(myId);
+        const kind = me?.powerup || null;
+        powerupButton.dataset.kind = kind || 'empty';
+        powerupButton.classList.toggle('ready', !!kind);
+        powerupButton.disabled = !kind || gamePhase !== 'racing' || powerupRequestPending;
+        powerupButton.setAttribute('aria-label', kind ? `Use ${kind} power-up` : 'No power-up collected');
+        powerupButton.title = kind ? `Tap to use ${kind}` : 'Collect a race power-up';
+        powerupLabel.textContent = kind ? kind.toUpperCase() : 'EMPTY';
+        powerupIconCtx.clearRect(0, 0, powerupIcon.width, powerupIcon.height);
+        drawProceduralPowerIcon(powerupIconCtx, powerupIcon.width / 2, powerupIcon.height / 2, 30, kind, performance.now() / 1000, !kind);
+      }
+
+      function spawnPowerupBurst(x, y, kind, targetId = null, event = 'use') {
+        powerupBursts.push({ x, y, kind, r: 5, alpha: 1 });
+        if (mode === 'multi' && isHost) broadcastHost({ type: 'power-fx', x, y, kind, targetId, event });
+      }
+
+      function activatePowerup(actor) {
+        if (!actor || !actor.powerup || gamePhase !== 'racing') return false;
+        const kind = actor.powerup;
+        if (kind === 'stun') {
+          const targets = Array.from(racers.values()).filter(other => other.id !== actor.id);
+          if (!targets.length) return false;
+          actor.powerup = null;
+          targets.forEach((target) => {
+            target.stunTimer = Math.max(target.stunTimer || 0, 1.45);
+            target.tx = target.x;
+            target.ty = target.y;
+            target.vx = 0;
+            target.vy = 0;
+            target.boosting = false;
+            spawnPowerupBurst(target.x, target.y, 'stun', target.id);
+          });
+          if (actor.isLocal || targets.some(target => target.isLocal)) sfxPowerStun();
+          try { if (actor.isLocal || targets.some(target => target.isLocal)) navigator.vibrate?.([20, 25, 50]); } catch (_) {}
+        } else {
+          actor.powerup = null;
+          actor.powerBoostTimer = 3.6;
+          actor.atp = Math.min(100, actor.atp + 24);
+          spawnPowerupBurst(actor.x, actor.y, 'boost', actor.id);
+          if (actor.isLocal) sfxBoost();
+        }
+        if (actor.isLocal) powerupRequestPending = false;
+        updatePowerupHud();
+        return true;
+      }
+
+      function usePowerup() {
+        const me = racers.get(myId);
+        if (!me || !me.powerup || gamePhase !== 'racing' || powerupRequestPending) return;
+        sfxClick();
+        if (mode === 'multi' && !isHost) {
+          if (!clientConn || !clientConn.open) return;
+          powerupRequestPending = true;
+          updatePowerupHud();
+          clientConn.send({ type: 'powerup-use' });
+          setTimeout(() => { powerupRequestPending = false; updatePowerupHud(); }, 900);
+          return;
+        }
+        activatePowerup(me);
+      }
+      powerupButton.addEventListener('click', usePowerup);
+
+      function processPowerupPickups() {
+        if (!isHost || gamePhase !== 'racing') return;
+        for (const pickup of powerUps) {
+          if (!pickup.active) continue;
+          let collector = null;
+          racers.forEach((r) => {
+            if (collector || r.powerup) return;
+            if (Math.hypot(r.x - pickup.x, r.y - pickup.y) <= 22) collector = r;
+          });
+          if (!collector) continue;
+          pickup.active = false;
+          collector.powerup = pickup.type;
+          spawnPowerupBurst(pickup.x, pickup.y, pickup.type, collector.id, 'pickup');
+          if (collector.isLocal) sfxPowerPickup();
+          updatePowerupHud();
+        }
+      }
+
       function resetPositionsForRace() {
+        powerupRequestPending = false;
         let idx = 0;
         racers.forEach((r) => {
           const yOff = ((idx % 6) - 2.5) * 16;
@@ -2495,6 +2717,9 @@
           r.alpha = 1;
           r.boosting = false;
           r.boostLocked = false;
+          r.powerup = null;
+          r.powerBoostTimer = 0;
+          r.stunTimer = 0;
           r.tx = r.x;
           r.ty = r.y;
           for (let i = 0; i < NUM_SEGMENTS; i++) {
@@ -2701,6 +2926,9 @@
                   refreshRosterUI();
                   broadcastHost({ type: 'rename', id: conn.peer, name: r.name });
                 }
+              } else if (data.type === 'powerup-use') {
+                const r = racers.get(conn.peer);
+                if (r && gamePhase === 'racing') activatePowerup(r);
               } else if (data.type === 'state') {
                 const r = racers.get(conn.peer);
                 const values = [data.x, data.y, data.angle, data.effort, data.phase];
@@ -2713,7 +2941,7 @@
                   const now = performance.now();
                   const elapsed = r.lastClientStateAt ? Math.max(0.04, (now - r.lastClientStateAt) / 1000) : 0.04;
                   const maxStep = 140 * elapsed + 12;
-                  if (Math.hypot(data.x - r.tx, data.y - r.ty) <= maxStep) {
+                  if (r.stunTimer <= 0 && Math.hypot(data.x - r.tx, data.y - r.ty) <= maxStep) {
                     r.tx = data.x;
                     r.ty = data.y;
                     r.tAngle = data.angle;
@@ -2832,7 +3060,14 @@
               bannerEl.style.display = 'none';
               runCountdown();
             } else if (data.type === 'snapshot') {
-              applySnapshot(data.players);
+              applySnapshot(data.players, data.powerUps);
+            } else if (data.type === 'power-fx') {
+              if (Number.isFinite(data.x) && Number.isFinite(data.y) && ['boost', 'stun'].includes(data.kind)) {
+                powerupBursts.push({ x: data.x, y: data.y, kind: data.kind, r: 5, alpha: 1 });
+                if (data.targetId === myId && data.event === 'pickup') sfxPowerPickup();
+                else if (data.targetId === myId && data.kind === 'stun') sfxPowerStun();
+                else if (data.targetId === myId && data.kind === 'boost') sfxBoost();
+              }
             } else if (data.type === 'win') {
               startFertilizationCutscene(data.winner);
             }
@@ -2880,6 +3115,9 @@
             r.alpha = 1;
             r.boosting = false;
             r.boostLocked = false;
+            r.powerup = null;
+            r.powerBoostTimer = 0;
+            r.stunTimer = 0;
             for (let i = 0; i < NUM_SEGMENTS; i++) {
               r.spine[i].x = r.x - (i + 1) * SEG_LEN;
               r.spine[i].y = r.y;
@@ -2895,21 +3133,30 @@
         refreshRosterUI();
       }
 
-      function applySnapshot(playersArr) {
+      function applySnapshot(playersArr, activePowerUps = null) {
+        if (Array.isArray(activePowerUps)) {
+          powerUps.forEach((pickup, idx) => { if (typeof activePowerUps[idx] === 'boolean') pickup.active = activePowerUps[idx]; });
+        }
         for (let i = 0; i < playersArr.length; i++) {
           const p = playersArr[i];
-          if (p.id === myId) continue;
           const r = racers.get(p.id);
-          if (r) {
-            r.tx = p.x;
-            r.ty = p.y;
-            r.tAngle = p.angle;
-            r.tEffort = p.effort;
-            r.tPhase = p.phase;
-            r.tBoosting = !!p.boosting;
-            r.micOn = p.micOn;
-            r.speaking = p.speaking;
+          if (!r) continue;
+          r.powerup = p.powerup === 'boost' || p.powerup === 'stun' ? p.powerup : null;
+          r.powerBoostTimer = Number.isFinite(p.powerBoostTimer) ? Math.max(0, Math.min(4, p.powerBoostTimer)) : 0;
+          r.stunTimer = Number.isFinite(p.stunTimer) ? Math.max(0, Math.min(2, p.stunTimer)) : 0;
+          if (p.id === myId) {
+            powerupRequestPending = false;
+            updatePowerupHud();
+            continue;
           }
+          r.tx = p.x;
+          r.ty = p.y;
+          r.tAngle = p.angle;
+          r.tEffort = p.effort;
+          r.tPhase = p.phase;
+          r.tBoosting = !!p.boosting;
+          r.micOn = p.micOn;
+          r.speaking = p.speaking;
         }
       }
 
@@ -3113,11 +3360,14 @@
               effort: Math.round(r.effort * 100) / 100,
               phase: Math.round(r.phase * 100) / 100,
               boosting: r.boosting,
+              powerup: r.powerup,
+              powerBoostTimer: Math.round((r.powerBoostTimer || 0) * 100) / 100,
+              stunTimer: Math.round((r.stunTimer || 0) * 100) / 100,
               micOn: r.micOn,
               speaking: r.speaking
             });
           });
-          broadcastHost({ type: 'snapshot', players: playersPayload });
+          broadcastHost({ type: 'snapshot', players: playersPayload, powerUps: powerUps.map(p => p.active) });
         } else if (clientConn && clientConn.open) {
           clientConn.send({
             type: 'state',
@@ -3396,6 +3646,22 @@
         lctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
       }
 
+      function drawPowerups(camX, camY, time) {
+        for (const pickup of powerUps) {
+          if (!pickup.active) continue;
+          const x = pickup.x - camX;
+          const y = pickup.y - camY + Math.sin(time * 3.2 + pickup.phase) * 2;
+          if (x < -40 || x > vw + 40 || y < -40 || y > vh + 40) continue;
+          const color = pickup.type === 'boost' ? 'rgba(125,255,179,.3)' : 'rgba(255,107,122,.3)';
+          const glow = ctx.createRadialGradient(x, y, 1, x, y, 24);
+          glow.addColorStop(0, color);
+          glow.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = glow;
+          ctx.beginPath(); ctx.arc(x, y, 24, 0, Math.PI * 2); ctx.fill();
+          drawProceduralPowerIcon(ctx, x, y, 27, pickup.type, time + pickup.phase);
+        }
+      }
+
       function renderFrame(time, activeList) {
         const me = racers.get(myId);
         let focusX = startPos.x + 80;
@@ -3460,12 +3726,23 @@
         lightCtx.arc(ex, ey, eggLightR, 0, Math.PI * 2);
         lightCtx.fill();
 
+        for (const pickup of powerUps) {
+          if (!pickup.active) continue;
+          const px = pickup.x - camX;
+          const py = pickup.y - camY;
+          const pickupGlow = lightCtx.createRadialGradient(px, py, 2, px, py, 34);
+          pickupGlow.addColorStop(0, 'rgba(0,0,0,.9)');
+          pickupGlow.addColorStop(1, 'rgba(0,0,0,0)');
+          lightCtx.fillStyle = pickupGlow;
+          lightCtx.beginPath(); lightCtx.arc(px, py, 34, 0, Math.PI * 2); lightCtx.fill();
+        }
+
         for (let i = 0; i < activeList.length; i++) {
           const r = activeList[i];
           if (r.alpha <= 0.05) continue;
           const rx = r.x - camX;
           const ry = r.y - camY;
-          const bodyLightR = r.boosting ? 58 : 50;
+          const bodyLightR = r.stunTimer > 0 ? 38 : (r.powerBoostTimer > 0 ? 78 : (r.boosting ? 58 : 50));
           const rg = lightCtx.createRadialGradient(rx, ry, 3, rx, ry, bodyLightR);
           rg.addColorStop(0, `rgba(0,0,0,${r.alpha})`);
           rg.addColorStop(0.5, `rgba(0,0,0,${0.5 * r.alpha})`);
@@ -3501,10 +3778,11 @@
           if (r.alpha <= 0.05) continue;
           const rx = r.x - camX;
           const ry = r.y - camY;
-          const auraR = r.boosting ? 32 : 24;
+          const auraR = r.stunTimer > 0 ? 27 : (r.powerBoostTimer > 0 ? 44 : (r.boosting ? 32 : 24));
+          const glowRgb = r.stunTimer > 0 ? '255,107,122' : (r.powerBoostTimer > 0 ? '125,255,179' : '255,255,255');
           const sg = ctx.createRadialGradient(rx, ry, 1, rx, ry, auraR);
-          sg.addColorStop(0, `rgba(255, 255, 255, ${(r.boosting ? 0.52 : 0.34) * r.alpha})`);
-          sg.addColorStop(0.5, `rgba(255, 255, 255, ${0.08 * r.alpha})`);
+          sg.addColorStop(0, `rgba(${glowRgb}, ${(r.stunTimer > 0 ? 0.62 : (r.powerBoostTimer > 0 ? 0.58 : (r.boosting ? 0.52 : 0.34))) * r.alpha})`);
+          sg.addColorStop(0.5, `rgba(${glowRgb}, ${0.08 * r.alpha})`);
           sg.addColorStop(1, 'rgba(255, 255, 255, 0)');
           ctx.fillStyle = sg;
           ctx.beginPath();
@@ -3513,6 +3791,16 @@
         }
 
         ctx.globalCompositeOperation = 'source-over';
+
+        // Pulsing pixel rings show power-up pickups and stun/boost activations.
+        for (const burst of powerupBursts) {
+          ctx.strokeStyle = burst.kind === 'boost' ? `rgba(125,255,179,${burst.alpha})` : `rgba(255,107,122,${burst.alpha})`;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(Math.round(burst.x - camX), Math.round(burst.y - camY), Math.round(burst.r), 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        if (gamePhase === 'countdown' || gamePhase === 'racing') drawPowerups(camX, camY, time);
 
         // Crisp pixel shockwave rings (cutscene!)
         for (let i = 0; i < shockwaves.length; i++) {
@@ -3533,7 +3821,11 @@
         }
 
         for (let i = 0; i < activeList.length; i++) {
-          drawSpermPixels(activeList[i], camX, camY);
+          const racer = activeList[i];
+          drawSpermPixels(racer, camX, camY);
+          if (racer.stunTimer > 0) {
+            drawProceduralPowerIcon(ctx, racer.x - camX, racer.y - camY - 13, 17, 'stun', time, false);
+          }
         }
         ctx.restore();
 
@@ -3760,6 +4052,12 @@
           s.alpha -= 1.25 * dt;
           if (s.alpha <= 0 || s.r >= s.maxR) shockwaves.splice(i, 1);
         }
+        for (let i = powerupBursts.length - 1; i >= 0; i--) {
+          const burst = powerupBursts[i];
+          burst.r += 88 * dt;
+          burst.alpha -= 1.4 * dt;
+          if (burst.alpha <= 0 || burst.r > 72) powerupBursts.splice(i, 1);
+        }
 
         let activeList;
 
@@ -3808,17 +4106,31 @@
               const botBoost = canMove ? stepBotTarget(r, dt) : false;
               stepRacerPhysics(r, r.botTarget.x, r.botTarget.y, botBoost, dt, canMove);
             } else {
-              const blend = 1 - Math.exp(-18.0 * dt);
-              r.x += (r.tx - r.x) * blend;
-              r.y += (r.ty - r.y) * blend;
-              r.angle = wrapAngle(r.angle + wrapAngle(r.tAngle - r.angle) * blend);
-              r.effort += (r.tEffort - r.effort) * blend;
-              r.boosting = r.tBoosting;
-              const beatFreq = 11.5 + r.effort * 14.5 + (r.boosting ? 8.5 : 0);
-              r.phase += beatFreq * dt;
+              r.powerBoostTimer = Math.max(0, r.powerBoostTimer - dt);
+              if (r.stunTimer > 0) {
+                r.stunTimer = Math.max(0, r.stunTimer - dt);
+                r.tx = r.x;
+                r.ty = r.y;
+                r.vx = 0;
+                r.vy = 0;
+                r.boosting = false;
+                r.effort += (0.18 - r.effort) * (1 - Math.exp(-8 * dt));
+                r.phase += 5 * dt;
+              } else {
+                const blend = 1 - Math.exp(-18.0 * dt);
+                r.x += (r.tx - r.x) * blend;
+                r.y += (r.ty - r.y) * blend;
+                r.angle = wrapAngle(r.angle + wrapAngle(r.tAngle - r.angle) * blend);
+                r.effort += (r.tEffort - r.effort) * blend;
+                r.boosting = r.tBoosting;
+                const beatFreq = 11.5 + r.effort * 14.5 + (r.boosting ? 8.5 : 0);
+                r.phase += beatFreq * dt;
+              }
               updateSpine(r, dt);
             }
           });
+
+          if (isHost && gamePhase === 'racing') processPowerupPickups();
 
           if (isHost && gamePhase === 'racing') {
             let foundWinner = null;
@@ -3835,6 +4147,7 @@
           }
 
           if (hudEl.style.display === 'block') updateInGameHud(now);
+          updatePowerupHud();
           activeList = Array.from(racers.values());
         }
 
