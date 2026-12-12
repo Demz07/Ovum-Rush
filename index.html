@@ -53,15 +53,17 @@
       pointer-events: none;
     }
 
-    /* First-load swim-in */
+    /* Minimal Loading Overlay over the real Sperm & Egg canvas */
     .loading-screen {
       position: fixed;
       inset: 0;
       z-index: 100;
-      display: grid;
-      place-items: center;
-      padding: 20px;
-      background: radial-gradient(ellipse at 50% 45%, #170d18 0%, #050407 52%, #000 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding: 24px 20px max(48px, 12dvh);
+      background: transparent;
       opacity: 1;
       visibility: visible;
       transition: opacity 0.45s ease, visibility 0.45s ease;
@@ -71,75 +73,35 @@
       visibility: hidden;
       pointer-events: none;
     }
-    .loading-card {
-      width: min(100%, 410px);
-      padding: clamp(18px, 5vw, 30px);
-      border: 2px solid #fff;
-      background: rgba(6, 5, 8, .94);
-      box-shadow: 5px 5px 0 #000, 8px 8px 0 rgba(255,255,255,.14);
-      text-align: center;
-    }
-    .loading-title {
-      color: var(--c-gold);
-      font: 10px/1.7 var(--px);
-      letter-spacing: 1px;
-    }
-    .loading-subtitle {
-      margin-top: 7px;
-      color: #bcb6c3;
-      font: 7px/1.7 var(--px);
-    }
-    .loading-route {
-      position: relative;
-      height: 54px;
-      margin: 22px 0 10px;
-      border-bottom: 2px dashed rgba(255,255,255,.22);
-    }
-    .loading-swimmer {
-      position: absolute;
-      left: 0%;
-      bottom: 6px;
-      width: 42px;
-      height: 25px;
-      transform: translateX(-50%);
-      animation: loadingGlow .7s ease-in-out infinite;
-      will-change: left;
-    }
-    .loading-egg {
-      position: absolute;
-      right: 0;
-      bottom: 3px;
-      width: 27px;
-      height: 34px;
-      filter: drop-shadow(0 0 10px rgba(255,230,128,.75));
-    }
-    .loading-caption {
+    .loading-simple {
+      width: min(72vw, 240px);
       display: flex;
-      justify-content: space-between;
-      gap: 10px;
-      color: #fff;
-      font: 7px/1.6 var(--px);
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .loading-percent {
+      color: #ffffff;
+      font: 9px/1 var(--px);
+      letter-spacing: 1px;
+      text-shadow: 0 0 8px rgba(255, 255, 255, 0.45);
     }
     .loading-track {
-      height: 12px;
-      margin-top: 10px;
-      padding: 2px;
-      border: 2px solid #fff;
-      background: #100d13;
+      width: 100%;
+      height: 8px;
+      padding: 1px;
+      border: 2px solid rgba(255, 255, 255, 0.75);
+      background: #000000;
     }
     .loading-fill {
       width: 0%;
       height: 100%;
-      background: linear-gradient(90deg, #7dffb3, #ffe680);
-      box-shadow: 0 0 12px rgba(255,230,128,.55);
-      transition: width .12s linear;
+      background: #ffffff;
+      box-shadow: 0 0 10px rgba(255, 255, 255, 0.6);
+      transition: width 0.1s linear;
     }
 
     /* Keyframe Game Animations */
-    @keyframes loadingGlow {
-      0%, 100% { filter: drop-shadow(0 0 4px rgba(255,255,255,.55)); }
-      50% { filter: drop-shadow(0 0 12px rgba(255,230,128,.95)); }
-    }
     @keyframes popIn {
       0% { opacity: 0; transform: scale(0.86) translateY(8px); }
       70% { opacity: 1; transform: scale(1.03) translateY(-1px); }
@@ -165,10 +127,6 @@
     @keyframes dropdownReveal {
       from { opacity: 0; transform: translateY(-7px) scale(0.97); }
       to { opacity: 1; transform: translateY(0) scale(1); }
-    }
-    @keyframes joystickPulse {
-      0%, 100% { box-shadow: 0 0 0 3px rgba(125, 255, 179, 0.07), 0 0 18px rgba(125, 255, 179, 0.14); }
-      50% { box-shadow: 0 0 0 6px rgba(125, 255, 179, 0.12), 0 0 28px rgba(125, 255, 179, 0.25); }
     }
 
     /* Stepped Pixel Frame */
@@ -329,6 +287,11 @@
       background: radial-gradient(circle at 50% 45%, rgba(0, 0, 0, 0.15) 0%, rgba(0, 0, 0, 0.78) 100%);
       overflow-y: auto;
       touch-action: pan-y;
+      transition: opacity 0.4s ease;
+    }
+    #titleScreen.is-loading {
+      opacity: 0;
+      pointer-events: none;
     }
 
     .top-bar {
@@ -648,6 +611,7 @@
       border-color: #ffffff;
     }
 
+    /* Procedural Pixel Joystick Controller */
     .controller-controls {
       position: absolute;
       left: max(14px, env(safe-area-inset-left));
@@ -664,67 +628,26 @@
       border: 2px solid var(--c-green);
       background: rgba(6, 12, 10, .94);
       color: var(--c-green);
-      box-shadow: 0 3px 0 #234333, 0 0 12px rgba(125,255,179,.16);
+      box-shadow: 0 3px 0 #234333;
       font: 7px/1.2 var(--px);
+      cursor: pointer;
       touch-action: manipulation;
     }
     #controllerToggleBtn[aria-pressed="true"] {
       background: var(--c-green);
       color: #00140a;
-      animation: pulseBorder 1.6s infinite;
     }
     .joystick-wrap[hidden] { display: none !important; }
-    .joystick-base {
-      position: relative;
-      width: clamp(82px, 25vw, 112px);
-      height: clamp(82px, 25vw, 112px);
-      border: 3px solid rgba(255,255,255,.8);
-      background: radial-gradient(circle at 40% 32%, rgba(35,53,46,.96), rgba(5,9,8,.96) 72%);
-      box-shadow: inset 0 0 0 3px rgba(125,255,179,.12), 0 5px 0 #1d2922;
-      border-radius: 50% !important;
+    .joystick-canvas {
+      display: block;
+      width: clamp(88px, 26vw, 118px);
+      height: clamp(88px, 26vw, 118px);
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
       touch-action: none;
-      user-select: none;
       cursor: grab;
-      animation: joystickPulse 2.2s ease-in-out infinite;
     }
-    .joystick-base.dragging { cursor: grabbing; border-color: var(--c-gold); }
-    .joystick-axis {
-      position: absolute;
-      left: 50%;
-      top: 50%;
-      background: rgba(255,255,255,.14);
-      transform: translate(-50%, -50%);
-      pointer-events: none;
-    }
-    .joystick-axis.horizontal { width: 72%; height: 1px; }
-    .joystick-axis.vertical { width: 1px; height: 72%; }
-    .joystick-knob {
-      position: absolute;
-      left: 50%;
-      top: 50%;
-      width: 42%;
-      height: 42%;
-      border: 3px solid #fff;
-      background: linear-gradient(145deg, #a2ffd0, #1b9e67);
-      box-shadow: 0 4px 0 #125638, 0 0 17px rgba(125,255,179,.55), inset 0 0 0 3px rgba(0,0,0,.15);
-      border-radius: 50% !important;
-      transform: translate(-50%, -50%);
-      transition: left .08s ease-out, top .08s ease-out, background .15s;
-      pointer-events: none;
-      will-change: left, top;
-    }
-    .joystick-base.dragging .joystick-knob {
-      border-color: var(--c-gold);
-      background: linear-gradient(145deg, #fff2ae, #ffb52e);
-      transition: none;
-    }
-    .joystick-caption {
-      margin-top: 4px;
-      color: rgba(255,255,255,.74);
-      text-align: center;
-      font: 6px/1.4 var(--px);
-      text-shadow: 0 1px 3px #000;
-    }
+    .joystick-canvas.dragging { cursor: grabbing; }
 
     /* Center Arcade Banner */
     #banner {
@@ -885,35 +808,21 @@
 </head>
 <body>
   <div id="loadingScreen" class="loading-screen" role="status" aria-live="polite">
-    <div class="loading-card">
-      <div class="loading-title">OVUM RUSH</div>
-      <div class="loading-subtitle">PREPARING THE SWIMWAY</div>
-      <div class="loading-route" aria-hidden="true">
-        <svg id="loadingSwimmer" class="loading-swimmer" viewBox="0 0 48 26" shape-rendering="crispEdges">
-          <path d="M5 18 L10 14 L14 19 L18 13 L22 17 L26 11" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="square"/>
-          <rect x="27" y="7" width="10" height="11" fill="#fff"/>
-          <rect x="29" y="4" width="7" height="3" fill="#fff"/>
-          <rect x="30" y="9" width="4" height="4" fill="#ffe680"/>
-        </svg>
-        <svg class="loading-egg" viewBox="0 0 16 20" shape-rendering="crispEdges">
-          <rect x="5" y="1" width="6" height="18" fill="#fff9e6"/>
-          <rect x="2" y="4" width="12" height="12" fill="#fff9e6"/>
-          <rect x="5" y="7" width="6" height="6" fill="#ffe680"/>
-        </svg>
-      </div>
-      <div class="loading-caption"><span id="loadingStatus">SWIMMING TO THE EGG</span><span id="loadingPercent">0%</span></div>
+    <div class="loading-simple">
+      <span id="loadingPercent" class="loading-percent">0%</span>
       <div class="loading-track" role="progressbar" aria-label="Loading game" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
         <div id="loadingFill" class="loading-fill"></div>
       </div>
     </div>
   </div>
+
   <canvas id="game"></canvas>
   <canvas id="labels"></canvas>
   <div class="cinema-bar top"></div>
   <div class="cinema-bar bot"></div>
 
   <!-- ==================== TITLE / ARCADE MENU ==================== -->
-  <div id="titleScreen">
+  <div id="titleScreen" class="is-loading">
     <div class="top-bar">
       <div id="titleNameBadge" class="player-badge" title="Modify Name">
         <canvas class="avatar-mini" id="titleAvatar" width="26" height="16"></canvas>
@@ -1048,12 +957,7 @@
     <div class="controller-controls">
       <button id="controllerToggleBtn" type="button" aria-pressed="false" aria-label="Switch steering controller">AIM</button>
       <div id="joystickWrap" class="joystick-wrap" hidden>
-        <div id="joystickBase" class="joystick-base" role="group" aria-label="Virtual steering joystick" aria-describedby="joystickCaption">
-          <span class="joystick-axis horizontal"></span>
-          <span class="joystick-axis vertical"></span>
-          <span id="joystickKnob" class="joystick-knob"></span>
-        </div>
-        <div id="joystickCaption" class="joystick-caption">DRAG TO STEER</div>
+        <canvas id="joystickCanvas" class="joystick-canvas" width="46" height="46" role="group" aria-label="Virtual steering joystick"></canvas>
       </div>
     </div>
 
@@ -1242,6 +1146,7 @@
       let joystickMode = false;
       let joystickVector = { x: 0, y: 0 };
       let joystickPointerId = null;
+      const joySpring = { x: 0, y: 0, vx: 0, vy: 0 };
       try { joystickMode = localStorage.getItem('ovumRushControlMode') === 'joystick'; } catch (_) {}
 
       window.addEventListener('mousemove', (e) => {
@@ -1324,8 +1229,9 @@
 
       const boostPad = document.getElementById('boostPad');
       const joystickWrap = document.getElementById('joystickWrap');
-      const joystickBase = document.getElementById('joystickBase');
-      const joystickKnob = document.getElementById('joystickKnob');
+      const joystickCanvas = document.getElementById('joystickCanvas');
+      const jctx = joystickCanvas.getContext('2d');
+      jctx.imageSmoothingEnabled = false;
       function setPadBoost(active) {
         padBoost = active;
         boostPad.classList.toggle('active', active);
@@ -1849,6 +1755,10 @@
       ];
       demoRacers[0].x = 220; demoRacers[1].x = 180; demoRacers[2].x = 260;
 
+      // A real racer entity swims toward the egg while the game initializes.
+      const loadingSperm = createRacer('loading-sperm', '', false, false, 0);
+      loadingSperm.effort = 0.65;
+
       // ==================== GAME, CUTSCENE & NETWORK STATE ====================
       let myId = 'local';
       let myName = 'SWIMMER';
@@ -1873,7 +1783,7 @@
       const MAX_RACERS = 12;
       const racers = new Map();
       let bots = [];
-      let gamePhase = 'title'; // 'title' | 'lobby' | 'countdown' | 'racing' | 'cutscene' | 'finished'
+      let gamePhase = 'loading'; // 'loading' | 'title' | 'lobby' | 'countdown' | 'racing' | 'cutscene' | 'finished'
       let countdownVal = 3;
       let raceStartMs = 0;
       let particles = [];
@@ -1959,9 +1869,7 @@
       function resetJoystick() {
         joystickVector = { x: 0, y: 0 };
         joystickPointerId = null;
-        joystickBase.classList.remove('dragging');
-        joystickKnob.style.left = '50%';
-        joystickKnob.style.top = '50%';
+        joystickCanvas.classList.remove('dragging');
       }
       function setControllerMode(useJoystick) {
         joystickMode = !!useJoystick;
@@ -1974,25 +1882,23 @@
         try { localStorage.setItem('ovumRushControlMode', joystickMode ? 'joystick' : 'aim'); } catch (_) {}
       }
       function moveJoystick(e) {
-        const rect = joystickBase.getBoundingClientRect();
+        const rect = joystickCanvas.getBoundingClientRect();
         const radius = Math.max(1, rect.width * 0.34);
         let x = (e.clientX - (rect.left + rect.width / 2)) / radius;
         let y = (e.clientY - (rect.top + rect.height / 2)) / radius;
         const magnitude = Math.hypot(x, y);
         if (magnitude > 1) { x /= magnitude; y /= magnitude; }
         joystickVector = { x, y };
-        joystickKnob.style.left = `calc(50% + ${x * radius}px)`;
-        joystickKnob.style.top = `calc(50% + ${y * radius}px)`;
       }
-      joystickBase.addEventListener('pointerdown', (e) => {
+      joystickCanvas.addEventListener('pointerdown', (e) => {
         if (!joystickMode || (e.pointerType === 'mouse' && e.button !== 0)) return;
         e.preventDefault();
         ensureSfxCtx();
         sfxClick();
         try { navigator.vibrate?.(8); } catch (_) {}
         joystickPointerId = e.pointerId;
-        joystickBase.classList.add('dragging');
-        try { joystickBase.setPointerCapture(e.pointerId); } catch (_) {}
+        joystickCanvas.classList.add('dragging');
+        try { joystickCanvas.setPointerCapture(e.pointerId); } catch (_) {}
         moveJoystick(e);
       });
       window.addEventListener('pointermove', (e) => {
@@ -2012,6 +1918,107 @@
         setControllerMode(!joystickMode);
       });
       setControllerMode(joystickMode);
+
+      function plotJoyDisk(cx, cy, r, color) {
+        jctx.fillStyle = color;
+        const px = Math.round(cx);
+        const py = Math.round(cy);
+        const rc = Math.ceil(r);
+        const r2 = r * r;
+        for (let dy = -rc; dy <= rc; dy++) {
+          for (let dx = -rc; dx <= rc; dx++) {
+            if (dx * dx + dy * dy <= r2) jctx.fillRect(px + dx, py + dy, 1, 1);
+          }
+        }
+      }
+
+      function renderProceduralJoystick(dt, time) {
+        if (!joystickMode || joystickWrap.hidden) return;
+        const W = joystickCanvas.width;
+        const H = joystickCanvas.height;
+        const cx = W * 0.5;
+        const cy = H * 0.5;
+        const maxR = 12;
+
+        // Damped spring animation for procedural puck
+        const targetX = joystickVector.x * maxR;
+        const targetY = joystickVector.y * maxR;
+        const stiff = joystickPointerId !== null ? 260 : 180;
+        const damp = joystickPointerId !== null ? 22 : 16;
+        joySpring.vx += ((targetX - joySpring.x) * stiff - joySpring.vx * damp) * dt;
+        joySpring.vy += ((targetY - joySpring.y) * stiff - joySpring.vy * damp) * dt;
+        joySpring.x += joySpring.vx * dt;
+        joySpring.y += joySpring.vy * dt;
+
+        const dragging = joystickPointerId !== null;
+        const mag = Math.hypot(joystickVector.x, joystickVector.y);
+        const pulse = 0.5 + 0.5 * Math.sin(time * 4.5);
+
+        jctx.clearRect(0, 0, W, H);
+
+        // 1. Dark circular pixel base
+        plotJoyDisk(cx, cy, 20, 'rgba(6, 10, 9, 0.78)');
+
+        // 2. Stepped pixel outer ring & cross axis
+        const ringColor = dragging
+          ? '#ffe680'
+          : (pulse > 0.5 ? 'rgba(125, 255, 179, 0.9)' : 'rgba(125, 255, 179, 0.55)');
+
+        for (let a = 0; a < 64; a++) {
+          const ang = (a / 64) * Math.PI * 2;
+          const rx = Math.round(cx + Math.cos(ang) * 19.5);
+          const ry = Math.round(cy + Math.sin(ang) * 19.5);
+          jctx.fillStyle = ringColor;
+          jctx.fillRect(rx, ry, 1, 1);
+        }
+
+        // Subtle pixel crosshairs
+        jctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+        for (let i = -12; i <= 12; i += 2) {
+          jctx.fillRect(Math.round(cx + i), Math.round(cy), 1, 1);
+          jctx.fillRect(Math.round(cx), Math.round(cy + i), 1, 1);
+        }
+
+        // 3. Directional pixel chevrons that light up toward steering vector
+        const dirs = [
+          { dx: 1, dy: 0 },
+          { dx: -1, dy: 0 },
+          { dx: 0, dy: 1 },
+          { dx: 0, dy: -1 }
+        ];
+        dirs.forEach((d) => {
+          const dot = mag > 0.15 ? (joystickVector.x * d.dx + joystickVector.y * d.dy) / mag : 0;
+          jctx.fillStyle = dot > 0.45 ? '#ffe680' : 'rgba(255, 255, 255, 0.35)';
+          const bx = Math.round(cx + d.dx * 15);
+          const by = Math.round(cy + d.dy * 15);
+          jctx.fillRect(bx, by, 1, 1);
+          jctx.fillRect(bx - d.dy - d.dx, by - d.dx - d.dy, 1, 1);
+          jctx.fillRect(bx + d.dy - d.dx, by + d.dx - d.dy, 1, 1);
+        });
+
+        // 4. Procedural undulating flagellum tether from center to thumb puck
+        const kx = cx + joySpring.x;
+        const ky = cy + joySpring.y;
+        const distK = Math.hypot(joySpring.x, joySpring.y);
+        if (distK > 1.2) {
+          const steps = Math.ceil(distK * 1.5);
+          const nx = -joySpring.y / distK;
+          const ny = joySpring.x / distK;
+          jctx.fillStyle = dragging ? '#ffe680' : '#7dffb3';
+          for (let s = 0; s <= steps; s++) {
+            const f = s / steps;
+            const wave = Math.sin(f * 7 - time * 14) * Math.sin(f * Math.PI) * 1.3;
+            const px = Math.round(cx + joySpring.x * f + nx * wave);
+            const py = Math.round(cy + joySpring.y * f + ny * wave);
+            jctx.fillRect(px, py, 1, 1);
+          }
+        }
+
+        // 5. Procedural pixel puck with white glowing core
+        plotJoyDisk(kx, ky, 6.2, dragging ? '#ffe680' : '#7dffb3');
+        plotJoyDisk(kx, ky, 4.4, '#ffffff');
+        plotJoyDisk(kx - 1, ky - 1, 1.4, dragging ? '#fff7cc' : '#baffdb');
+      }
 
       function sanitizeName(raw) {
         const trimmed = (typeof raw === 'string' ? raw : '').trim().slice(0, 14);
@@ -3273,15 +3280,16 @@
         ctx.restore();
       }
 
-      function drawEggCell(camX, camY, time) {
-        const ex = eggCell.x - camX;
-        const ey = eggCell.y - camY;
+      function drawEggCell(camX, camY, time, cellOverride = null) {
+        const cell = cellOverride || eggCell;
+        const ex = cell.x - camX;
+        const ey = cell.y - camY;
         if (ex < -150 || ex > vw + 150 || ey < -150 || ey > vh + 150) return;
 
         const isCut = gamePhase === 'cutscene' || gamePhase === 'finished';
         const beatSpeed = cutscene.fused ? 6.0 : 2.8;
         const pulse = Math.sin(time * beatSpeed) * (cutscene.fused ? 2.0 : 1.2);
-        const outerR = eggCell.r + pulse;
+        const outerR = cell.r + pulse;
 
         // Zona pellucida ring (brightens into gold-white seal during fertilization!)
         ctx.fillStyle = cutscene.ringTriggered ? 'rgba(255, 230, 128, 0.85)' : 'rgba(255, 248, 225, 0.45)';
@@ -3309,6 +3317,43 @@
           const nucR = cutscene.fused ? 8.2 + pulse * 0.5 : 6.2 + pulse * 0.3;
           plotDisk(ex + Math.cos(time * 1.1) * 1.5, ey + Math.sin(time * 1.1) * 1.5, nucR);
         }
+      }
+
+      function renderLoadingFrame(time) {
+        const eggX = vw * 0.76;
+        const eggY = vh * 0.46;
+        const loadEgg = { x: eggX, y: eggY, r: 16 };
+
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, vw, vh);
+
+        // Simple bioluminescent glow for only the loading egg cell and main sperm
+        ctx.globalCompositeOperation = 'lighter';
+
+        const eggAuraR = 64 + Math.sin(time * 2.8) * 6;
+        const ag = ctx.createRadialGradient(eggX, eggY, 4, eggX, eggY, eggAuraR);
+        ag.addColorStop(0, 'rgba(255, 250, 225, 0.55)');
+        ag.addColorStop(0.45, 'rgba(255, 240, 200, 0.16)');
+        ag.addColorStop(1, 'rgba(255, 240, 200, 0)');
+        ctx.fillStyle = ag;
+        ctx.beginPath();
+        ctx.arc(eggX, eggY, eggAuraR, 0, Math.PI * 2);
+        ctx.fill();
+
+        const sg = ctx.createRadialGradient(loadingSperm.x, loadingSperm.y, 1, loadingSperm.x, loadingSperm.y, 28);
+        sg.addColorStop(0, 'rgba(255, 255, 255, 0.38)');
+        sg.addColorStop(0.5, 'rgba(255, 255, 255, 0.08)');
+        sg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.arc(loadingSperm.x, loadingSperm.y, 28, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.globalCompositeOperation = 'source-over';
+
+        drawEggCell(0, 0, time, loadEgg);
+        drawSpermPixels(loadingSperm, 0, 0);
+        lctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
       }
 
       function renderFrame(time, activeList) {
@@ -3510,6 +3555,26 @@
         }
       }
 
+      const loadingScreen = document.getElementById('loadingScreen');
+      const loadingFill = document.getElementById('loadingFill');
+      const loadingPercent = document.getElementById('loadingPercent');
+      const loadingStartedAt = performance.now();
+      let loadingPercentValue = 0;
+      let loadingReady = false;
+      let loadingFinishStartedAt = null;
+      const fontsReady = document.fonts?.ready || Promise.resolve();
+      Promise.race([
+        Promise.resolve(fontsReady).catch(() => {}),
+        new Promise(resolve => setTimeout(resolve, 2200))
+      ]).then(() => { loadingReady = true; });
+
+      loadingSperm.x = vw * 0.18;
+      loadingSperm.y = vh * 0.46;
+      for (let i = 0; i < NUM_SEGMENTS; i++) {
+        loadingSperm.spine[i].x = loadingSperm.x - (i + 1) * SEG_LEN;
+        loadingSperm.spine[i].y = loadingSperm.y;
+      }
+
       let lastTime = performance.now();
 
       function loop(now) {
@@ -3518,6 +3583,40 @@
 
         camShake = Math.max(0, camShake - dt * 8.0);
         renderMiniAvatars(now / 1000);
+
+        if (gamePhase === 'loading') {
+          const elapsed = now - loadingStartedAt;
+          if (loadingReady && elapsed >= 1000 && loadingFinishStartedAt === null) loadingFinishStartedAt = now;
+          const target = loadingFinishStartedAt === null
+            ? Math.min(90, (elapsed / 1450) * 90)
+            : 90 + 10 * Math.min(1, (now - loadingFinishStartedAt) / 420);
+          loadingPercentValue = Math.max(loadingPercentValue, target);
+          const value = Math.round(loadingPercentValue);
+          loadingFill.style.width = `${value}%`;
+          loadingPercent.textContent = `${value}%`;
+          loadingScreen.querySelector('[role="progressbar"]').setAttribute('aria-valuenow', String(value));
+
+          const startX = vw * 0.18;
+          const endX = vw * 0.76 - 24;
+          const targetX = startX + (endX - startX) * (loadingPercentValue / 100);
+          const targetY = vh * 0.46 + Math.sin(now * 0.004) * 3.5;
+          loadingSperm.x += (targetX - loadingSperm.x) * (1 - Math.exp(-8 * dt));
+          loadingSperm.y += (targetY - loadingSperm.y) * (1 - Math.exp(-8 * dt));
+          loadingSperm.angle = Math.atan2(targetY - loadingSperm.y, Math.max(1, targetX - loadingSperm.x)) * 0.35;
+          loadingSperm.effort = 0.65;
+          loadingSperm.phase += 20 * dt;
+          updateSpine(loadingSperm, dt);
+          renderLoadingFrame(now / 1000);
+          renderProceduralJoystick(dt, now / 1000);
+          if (value >= 100) {
+            gamePhase = 'title';
+            titleScreen.classList.remove('is-loading');
+            loadingScreen.classList.add('is-done');
+            setTimeout(() => loadingScreen.remove(), 480);
+          }
+          requestAnimationFrame(loop);
+          return;
+        }
 
         for (let i = particles.length - 1; i >= 0; i--) {
           const p = particles[i];
@@ -3614,50 +3713,12 @@
         }
 
         renderFrame(now / 1000, activeList);
+        renderProceduralJoystick(dt, now / 1000);
         requestAnimationFrame(loop);
       }
 
       requestAnimationFrame(loop);
 
-      // Show a short first-load swim-in; never block play if a web font is offline.
-      const loadingScreen = document.getElementById('loadingScreen');
-      const loadingSwimmer = document.getElementById('loadingSwimmer');
-      const loadingFill = document.getElementById('loadingFill');
-      const loadingPercent = document.getElementById('loadingPercent');
-      const loadingStatus = document.getElementById('loadingStatus');
-      const loadingStartedAt = performance.now();
-      let loadingPercentValue = 0;
-      let loadingReady = false;
-      let loadingFinishStartedAt = null;
-      const fontsReady = document.fonts?.ready || Promise.resolve();
-      Promise.race([
-        Promise.resolve(fontsReady).catch(() => {}),
-        new Promise(resolve => setTimeout(resolve, 2200))
-      ]).then(() => { loadingReady = true; });
-
-      function animateFirstLoad(now) {
-        const elapsed = now - loadingStartedAt;
-        if (loadingReady && elapsed >= 950 && loadingFinishStartedAt === null) {
-          loadingFinishStartedAt = now;
-        }
-        const target = loadingFinishStartedAt === null
-          ? Math.min(90, (elapsed / 1400) * 90)
-          : 90 + 10 * Math.min(1, (now - loadingFinishStartedAt) / 420);
-        loadingPercentValue = Math.max(loadingPercentValue, target);
-        const value = Math.round(loadingPercentValue);
-        loadingFill.style.width = `${value}%`;
-        loadingPercent.textContent = `${value}%`;
-        loadingSwimmer.style.left = `${4 + value * 0.82}%`;
-        loadingScreen.querySelector('[role="progressbar"]').setAttribute('aria-valuenow', String(value));
-        if (value >= 100) {
-          loadingStatus.textContent = 'READY TO RACE';
-          loadingScreen.classList.add('is-done');
-          setTimeout(() => loadingScreen.remove(), 500);
-          return;
-        }
-        requestAnimationFrame(animateFirstLoad);
-      }
-      requestAnimationFrame(animateFirstLoad);
     })();
   </script>
 </body>
