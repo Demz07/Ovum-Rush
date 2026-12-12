@@ -770,6 +770,57 @@
     .cinema-bar.bot { bottom: 0; border-top: 2px solid rgba(255, 255, 255, 0.15); }
     body.cutscene .cinema-bar { height: min(10vh, 64px); }
 
+    /* Portrait guard for touch phones and tablets; the game requests a real landscape lock where supported. */
+    .orientation-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 10000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: max(18px, env(safe-area-inset-top)) 18px max(18px, env(safe-area-inset-bottom));
+      background: #050408;
+      color: #fff;
+      text-align: center;
+    }
+    .orientation-overlay.visible { display: flex; }
+    .orientation-card {
+      width: min(88vw, 360px);
+      padding: 26px 20px;
+      border: 1px solid rgba(255,255,255,.8);
+      background: #0b090e;
+      box-shadow: 5px 5px 0 #302a35;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+    .orientation-device {
+      position: relative;
+      width: 31px;
+      height: 52px;
+      border: 2px solid #fff;
+      animation: rotateDeviceHint 2.4s ease-in-out infinite;
+    }
+    .orientation-device::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      bottom: 3px;
+      width: 4px;
+      height: 2px;
+      background: #fff;
+      transform: translateX(-50%);
+    }
+    @keyframes rotateDeviceHint {
+      0%, 18% { transform: rotate(0deg); }
+      48%, 78% { transform: rotate(90deg); }
+      100% { transform: rotate(90deg); }
+    }
+    .orientation-title { font-size: 9px; line-height: 1.8; }
+    .orientation-copy { color: #aaa; font-size: 7px; line-height: 1.8; }
+    #orientationLockBtn { min-height: 38px; padding: 9px 12px; font-size: 7px; }
+
     /* Rename Popup */
     #renameModal {
       position: fixed;
@@ -879,6 +930,15 @@
       <div class="loading-track" role="progressbar" aria-label="Loading game" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
         <div id="loadingFill" class="loading-fill"></div>
       </div>
+    </div>
+  </div>
+
+  <div id="orientationOverlay" class="orientation-overlay" role="dialog" aria-modal="true" aria-labelledby="orientationTitle" aria-hidden="true">
+    <div class="orientation-card">
+      <div class="orientation-device" aria-hidden="true"></div>
+      <strong id="orientationTitle" class="orientation-title">ROTATE TO LANDSCAPE</strong>
+      <span class="orientation-copy">TURN YOUR DEVICE SIDEWAYS TO PLAY</span>
+      <button id="orientationLockBtn" class="g-btn" type="button">TRY LANDSCAPE</button>
     </div>
   </div>
 
@@ -1949,6 +2009,34 @@
       const codeInput = document.getElementById('codeInput');
       const joinBtn = document.getElementById('joinBtn');
       const statusMsg = document.getElementById('statusMsg');
+      const orientationOverlay = document.getElementById('orientationOverlay');
+      const orientationLockBtn = document.getElementById('orientationLockBtn');
+
+      function isTouchHandheld() {
+        const coarsePointer = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+        return coarsePointer && Math.min(window.innerWidth, window.innerHeight) <= 1100;
+      }
+      function updateOrientationGuard() {
+        const needsLandscape = isTouchHandheld() && window.innerHeight > window.innerWidth;
+        orientationOverlay.classList.toggle('visible', needsLandscape);
+        orientationOverlay.setAttribute('aria-hidden', String(!needsLandscape));
+      }
+      async function requestLandscapeMode() {
+        if (!isTouchHandheld()) return;
+        if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+          try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch (_) {}
+        }
+        try { await screen.orientation?.lock?.('landscape'); } catch (_) {}
+        updateOrientationGuard();
+      }
+      orientationLockBtn.addEventListener('click', requestLandscapeMode);
+      [quickSoloBtn, createBtn, joinBtn, startRaceBtn].forEach((button) => {
+        button.addEventListener('click', requestLandscapeMode, { capture: true });
+      });
+      window.addEventListener('resize', updateOrientationGuard);
+      window.visualViewport?.addEventListener('resize', updateOrientationGuard);
+      screen.orientation?.addEventListener?.('change', updateOrientationGuard);
+      updateOrientationGuard();
 
       const roomPanel = document.getElementById('roomPanel');
       const displayCode = document.getElementById('displayCode');
