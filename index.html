@@ -1,0 +1,3108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>OVUM RUSH</title>
+  <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --px: 'Press Start 2P', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --c-bg: #000000;
+      --c-panel: #08070a;
+      --c-green: #7dffb3;
+      --c-red: #ff6b7a;
+      --c-gold: #ffe680;
+    }
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      border-radius: 0 !important;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background: #000000;
+      color: #ffffff;
+      font-family: var(--px);
+    }
+
+    #game {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+      touch-action: none;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+    #labels {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      pointer-events: none;
+    }
+
+    /* Keyframe Game Animations */
+    @keyframes floatBob {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-5px); }
+    }
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.86) translateY(8px); }
+      70% { opacity: 1; transform: scale(1.03) translateY(-1px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    @keyframes slamIn {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(1.35); }
+      70% { opacity: 1; transform: translate(-50%, -50%) scale(0.96); }
+      100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    }
+    @keyframes pulseBorder {
+      0%, 100% { box-shadow: 0 4px 0 #7a661c, 0 0 0 0 rgba(255, 230, 128, 0.35); }
+      50% { box-shadow: 0 4px 0 #7a661c, 0 0 14px 2px rgba(255, 230, 128, 0.45); }
+    }
+    @keyframes eqDance {
+      0%, 100% { transform: scaleY(0.35); }
+      50% { transform: scaleY(1); }
+    }
+    @keyframes cursorBlink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0.25; }
+    }
+
+    /* Stepped Pixel Frame */
+    .g-frame {
+      background: rgba(6, 5, 8, 0.92);
+      border: 2px solid #ffffff;
+      box-shadow:
+        inset 0 0 0 2px #1c1722,
+        4px 4px 0 #000000,
+        6px 6px 0 rgba(255, 255, 255, 0.16);
+      animation: popIn 0.24s ease-out;
+    }
+
+    /* Interactive Arcade Buttons */
+    .g-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 42px;
+      padding: 9px 14px;
+      background: #ffffff;
+      color: #000000;
+      border: 2px solid #ffffff;
+      box-shadow: 0 4px 0 #555555;
+      font-family: var(--px);
+      font-size: 10px;
+      line-height: 1.2;
+      cursor: pointer;
+      text-transform: uppercase;
+      touch-action: manipulation;
+      transition: transform 0.08s, box-shadow 0.08s, background 0.12s, color 0.12s;
+    }
+    .g-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 0 #666666;
+    }
+    .g-btn:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #555555;
+    }
+    .g-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+    .g-btn.dark {
+      background: #0c0a0f;
+      color: #ffffff;
+      border-color: #ffffff;
+      box-shadow: 0 4px 0 #2c2633;
+    }
+    .g-btn.dark:hover:not(:disabled) {
+      background: #191521;
+      box-shadow: 0 6px 0 #3c3447;
+    }
+    .g-btn.dark:active:not(:disabled) {
+      box-shadow: 0 1px 0 #2c2633;
+    }
+    .g-btn.gold {
+      background: var(--c-gold);
+      border-color: var(--c-gold);
+      color: #000000;
+      animation: pulseBorder 1.8s infinite;
+    }
+    .g-btn.live {
+      border-color: var(--c-green);
+      color: var(--c-green);
+    }
+    .g-btn.muted {
+      border-color: var(--c-red);
+      color: var(--c-red);
+    }
+    .g-btn.sm {
+      min-height: 32px;
+      padding: 5px 8px;
+      font-size: 8px;
+      box-shadow: 0 3px 0 #2c2633;
+    }
+
+    /* Arcade Arrow Indicator on Menu Buttons */
+    .menu-opt {
+      justify-content: flex-start;
+      padding-left: 16px;
+      width: 100%;
+    }
+    .menu-opt .arrow {
+      opacity: 0;
+      transform: translateX(-4px);
+      transition: opacity 0.12s, transform 0.12s;
+    }
+    .menu-opt:hover .arrow,
+    .menu-opt:focus-visible .arrow,
+    .menu-opt.primary-opt .arrow {
+      opacity: 1;
+      transform: translateX(0);
+      animation: cursorBlink 0.9s infinite;
+    }
+
+    .g-input {
+      width: 100%;
+      min-height: 42px;
+      background: #000000;
+      color: #ffffff;
+      border: 2px solid #ffffff;
+      box-shadow: inset 2px 2px 0 #222222;
+      padding: 8px 10px;
+      font-family: var(--px);
+      font-size: 12px;
+      outline: none;
+      user-select: text;
+      touch-action: manipulation;
+    }
+    .g-input:focus {
+      border-color: var(--c-gold);
+    }
+
+    .px-ico {
+      width: 14px;
+      height: 14px;
+      flex: 0 0 auto;
+      image-rendering: pixelated;
+    }
+
+    /* Mini Animated Mic Equalizer */
+    .eq {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 11px;
+    }
+    .eq i {
+      display: block;
+      width: 2px;
+      height: 100%;
+      background: currentColor;
+      transform: scaleY(0.35);
+      transform-origin: bottom;
+    }
+    .eq.active i:nth-child(1) { animation: eqDance 0.42s infinite 0.0s; }
+    .eq.active i:nth-child(2) { animation: eqDance 0.36s infinite 0.12s; }
+    .eq.active i:nth-child(3) { animation: eqDance 0.48s infinite 0.2s; }
+
+    /* ==================== TITLE / MENU SCREEN ==================== */
+    #titleScreen {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding:
+        max(14px, env(safe-area-inset-top))
+        max(14px, env(safe-area-inset-right))
+        max(14px, env(safe-area-inset-bottom))
+        max(14px, env(safe-area-inset-left));
+      background: radial-gradient(circle at 50% 45%, rgba(0, 0, 0, 0.15) 0%, rgba(0, 0, 0, 0.78) 100%);
+      overflow-y: auto;
+      touch-action: pan-y;
+    }
+
+    .top-bar {
+      width: 100%;
+      max-width: 780px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .progress-badge {
+      display: flex;
+      flex: 1;
+      min-width: 112px;
+      max-width: 205px;
+      flex-direction: column;
+      gap: 5px;
+      color: var(--c-gold);
+      font-size: 7px;
+      letter-spacing: 0.2px;
+    }
+    .progress-track {
+      height: 5px;
+      border: 1px solid #786b3b;
+      background: #17140c;
+    }
+    .progress-fill {
+      width: 0%;
+      height: 100%;
+      background: var(--c-gold);
+      box-shadow: 0 0 8px rgba(255, 230, 128, 0.7);
+      transition: width 0.35s ease-out;
+    }
+    .player-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(8, 7, 10, 0.92);
+      border: 2px solid #ffffff;
+      padding: 5px 10px;
+      font-size: 9px;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #2c2633;
+      transition: transform 0.08s;
+    }
+    .player-badge:hover { transform: translateY(-2px); }
+    .player-badge:active { transform: translateY(2px); }
+
+    .avatar-mini {
+      width: 26px;
+      height: 16px;
+      image-rendering: pixelated;
+    }
+
+    .title-center {
+      width: 100%;
+      max-width: 390px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      margin: auto 0;
+      padding: 8px 0;
+    }
+
+    .logo-wrap {
+      text-align: center;
+      animation: floatBob 3.2s ease-in-out infinite;
+    }
+    .emblem-svg {
+      width: 64px;
+      height: 44px;
+      margin-bottom: 8px;
+      filter: drop-shadow(0 0 12px rgba(255, 250, 220, 0.65));
+    }
+    .logo-main {
+      font-size: clamp(24px, 6.5vw, 38px);
+      line-height: 1.25;
+      text-shadow: 0 4px 0 #2b2433, 0 0 22px rgba(255, 255, 255, 0.45);
+      letter-spacing: 2px;
+    }
+
+    .menu-card {
+      width: 100%;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .menu-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .join-strip {
+      display: flex;
+      gap: 8px;
+      animation: popIn 0.16s ease-out;
+    }
+    .join-strip .g-input {
+      flex: 1;
+      text-align: center;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+    }
+
+    /* Ready Room */
+    #roomPanel {
+      width: 100%;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .room-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      background: #000000;
+      border: 2px dashed #ffffff;
+    }
+    .room-code {
+      font-size: clamp(16px, 4.5vw, 22px);
+      color: var(--c-gold);
+      letter-spacing: 4px;
+    }
+    .roster-box {
+      max-height: 140px;
+      overflow-y: auto;
+      touch-action: pan-y;
+      background: #000000;
+      border: 2px solid #443d4d;
+      padding: 6px 8px;
+    }
+    .roster-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 2px;
+      font-size: 9px;
+      border-bottom: 1px solid #1d1924;
+    }
+    .roster-row:last-child { border-bottom: none; }
+
+    .status-line {
+      min-height: 12px;
+      font-size: 8px;
+      color: var(--c-gold);
+      text-align: center;
+      line-height: 1.5;
+    }
+
+    /* ==================== IN-GAME ARCADE HUD ==================== */
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: none;
+      z-index: 10;
+      transition: opacity 0.25s;
+    }
+    #hud.cutscene-hide {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .hud-top {
+      position: absolute;
+      top: max(10px, env(safe-area-inset-top));
+      left: max(10px, env(safe-area-inset-left));
+      right: max(10px, env(safe-area-inset-right));
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .hud-pill {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: rgba(6, 5, 8, 0.88);
+      border: 2px solid #ffffff;
+      box-shadow: 0 3px 0 #1f1b24;
+      padding: 5px 8px;
+      font-size: 9px;
+    }
+
+    .hud-center-stats {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(6, 5, 8, 0.88);
+      border: 2px solid #ffffff;
+      box-shadow: 0 3px 0 #1f1b24;
+      padding: 6px 10px;
+    }
+    .hud-rank {
+      font-size: clamp(10px, 2.8vw, 13px);
+      color: var(--c-gold);
+    }
+    .hud-timer {
+      font-size: 8px;
+      color: #cccccc;
+    }
+    .prox-egg {
+      width: 14px;
+      height: 14px;
+      transition: transform 0.1s;
+    }
+
+    /* ATP Boost Bar */
+    .atp-hud {
+      position: absolute;
+      left: max(12px, env(safe-area-inset-left));
+      bottom: max(14px, env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      background: rgba(6, 5, 8, 0.88);
+      border: 2px solid #ffffff;
+      box-shadow: 0 3px 0 #1f1b24;
+      padding: 7px 9px;
+      width: min(46vw, 195px);
+    }
+    .atp-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 8px;
+      color: #ffffff;
+    }
+    .atp-track {
+      width: 100%;
+      height: 12px;
+      background: #141118;
+      border: 2px solid #554c61;
+      padding: 1px;
+    }
+    .atp-fill {
+      height: 100%;
+      width: 100%;
+      background: #ffffff;
+      transition: background 0.1s;
+    }
+    .atp-fill.boosting { background: var(--c-gold); }
+    .atp-fill.low { background: var(--c-red); }
+
+    /* Tactile Boost Pad */
+    #boostPad {
+      position: absolute;
+      right: max(14px, env(safe-area-inset-right));
+      bottom: max(14px, env(safe-area-inset-bottom));
+      pointer-events: auto;
+      width: 78px;
+      height: 78px;
+      background: rgba(12, 10, 16, 0.88);
+      border: 3px solid #ffffff;
+      box-shadow: 0 5px 0 #2c2633;
+      color: #ffffff;
+      font-family: var(--px);
+      font-size: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      touch-action: none;
+      transition: transform 0.06s, box-shadow 0.06s;
+    }
+    #boostPad.active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #2c2633;
+      background: var(--c-gold);
+      color: #000000;
+      border-color: #ffffff;
+    }
+
+    /* Center Arcade Banner */
+    #banner {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: min(92vw, 440px);
+      text-align: center;
+      pointer-events: none;
+      z-index: 15;
+      display: none;
+      padding: 18px 16px;
+      animation: slamIn 0.25s ease-out;
+    }
+    #banner.bottom-dock {
+      top: auto;
+      bottom: max(18px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      animation: popIn 0.3s ease-out;
+    }
+    #banner h1 {
+      font-size: clamp(15px, 4.5vw, 24px);
+      line-height: 1.45;
+      margin-bottom: 8px;
+      text-shadow: 0 3px 0 #2b2433;
+    }
+    #banner p {
+      font-size: clamp(8px, 2.3vw, 10px);
+      color: var(--c-gold);
+      line-height: 1.6;
+      margin-bottom: 14px;
+    }
+    #banner .banner-actions {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+
+    /* Cutscene Cinema Letterbox Bars */
+    .cinema-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      height: 0;
+      background: #000000;
+      z-index: 12;
+      pointer-events: none;
+      transition: height 0.45s ease-out;
+    }
+    .cinema-bar.top { top: 0; border-bottom: 2px solid rgba(255, 255, 255, 0.15); }
+    .cinema-bar.bot { bottom: 0; border-top: 2px solid rgba(255, 255, 255, 0.15); }
+    body.cutscene .cinema-bar { height: min(10vh, 64px); }
+
+    /* Rename Popup */
+    #renameModal {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.84);
+      z-index: 35;
+      padding: 16px;
+    }
+
+    .px-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      background: #463f52;
+      margin-right: 6px;
+    }
+    .px-dot.speaking {
+      background: var(--c-green);
+      box-shadow: 0 0 6px var(--c-green);
+    }
+
+    @media (max-width: 600px) {
+      .hud-pill { padding: 4px 6px; font-size: 8px; gap: 5px; }
+      .hud-center-stats { padding: 4px 8px; gap: 6px; }
+      .avatar-mini { display: none; }
+      #boostPad { width: 70px; height: 70px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <canvas id="labels"></canvas>
+  <div class="cinema-bar top"></div>
+  <div class="cinema-bar bot"></div>
+
+  <!-- ==================== TITLE / ARCADE MENU ==================== -->
+  <div id="titleScreen">
+    <div class="top-bar">
+      <div id="titleNameBadge" class="player-badge" title="Modify Name">
+        <canvas class="avatar-mini" id="titleAvatar" width="26" height="16"></canvas>
+        <span id="titleNameText">SWIMMER</span>
+        <span style="color:var(--c-gold);">✎</span>
+      </div>
+
+      <div class="progress-badge" aria-label="Player progression">
+        <span id="progressText">LV 1 · 0/500 XP</span>
+        <div class="progress-track" role="progressbar" aria-label="Experience to next level" aria-valuemin="0" aria-valuemax="500" aria-valuenow="0">
+          <div id="progressFill" class="progress-fill"></div>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:6px;">
+        <button id="titleMicBtn" class="g-btn dark sm muted">
+          <span class="eq" id="titleEq"><i></i><i></i><i></i></span>
+          <span>MIC</span>
+        </button>
+        <button id="titleSfxBtn" class="g-btn dark sm live">SFX</button>
+      </div>
+    </div>
+
+    <div class="title-center">
+      <div class="logo-wrap">
+        <svg class="emblem-svg" viewBox="0 0 16 11" shape-rendering="crispEdges">
+          <!-- Glowing Egg -->
+          <rect x="9" y="2" width="5" height="7" fill="#fff9e6"/>
+          <rect x="8" y="3" width="7" height="5" fill="#fff9e6"/>
+          <rect x="10" y="4" width="3" height="3" fill="#ffffff"/>
+          <!-- Swimming Sperm -->
+          <rect x="4" y="4" width="3" height="3" fill="#ffffff"/>
+          <rect x="3" y="5" width="1" height="1" fill="#ffffff"/>
+          <rect x="2" y="4" width="1" height="1" fill="#ffffff"/>
+          <rect x="1" y="5" width="1" height="1" fill="#ffffff"/>
+          <rect x="0" y="6" width="1" height="1" fill="#ffffff"/>
+        </svg>
+        <h1 class="logo-main">OVUM<br>RUSH</h1>
+      </div>
+
+      <!-- Minimal Arcade Menu -->
+      <div id="modeCard" class="g-frame menu-card">
+        <button id="quickSoloBtn" class="g-btn gold menu-opt primary-opt">
+          <span class="arrow">▶</span>
+          <span>PLAY</span>
+        </button>
+
+        <button id="createBtn" class="g-btn menu-opt">
+          <span class="arrow">▶</span>
+          <span>HOST</span>
+        </button>
+
+        <button id="openJoinBtn" class="g-btn dark menu-opt">
+          <span class="arrow">▶</span>
+          <span>JOIN</span>
+        </button>
+
+        <div id="joinBox" class="join-strip" style="display:none;">
+          <input id="codeInput" class="g-input" maxlength="6" placeholder="CODE">
+          <button id="joinBtn" class="g-btn" style="flex:0 0 76px;">GO</button>
+        </div>
+
+        <div id="statusMsg" class="status-line"></div>
+      </div>
+
+      <!-- Multiplayer Ready Room -->
+      <div id="roomPanel" class="g-frame menu-card">
+        <div class="room-header">
+          <div>
+            <div style="font-size:7px; color:#999; margin-bottom:3px;">CODE</div>
+            <div id="displayCode" class="room-code">----</div>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button id="copyCodeBtn" class="g-btn dark sm">COPY</button>
+            <button id="leaveRoomBtn" class="g-btn dark sm muted">EXIT</button>
+          </div>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:8px; color:#bbb;">SQUAD</span>
+          <button id="roomEditNameBtn" class="g-btn dark sm">NAME ✎</button>
+        </div>
+
+        <div id="rosterList" class="roster-box"></div>
+
+        <div class="menu-grid">
+          <button id="roomMicBtn" class="g-btn dark sm muted">MIC:OFF</button>
+          <button id="addBotBtn" class="g-btn dark sm" style="display:none;">+ BOT</button>
+        </div>
+
+        <button id="startRaceBtn" class="g-btn gold" style="width:100%; display:none;">START!</button>
+        <div id="waitHostMsg" style="font-size:8px; text-align:center; color:#aaa; padding:4px 0; display:none;">
+          WAITING FOR HOST...
+        </div>
+        <div id="roomStatusMsg" class="status-line"></div>
+      </div>
+    </div>
+
+    <div style="height:10px;"></div>
+  </div>
+
+  <!-- ==================== IN-GAME ARCADE HUD ==================== -->
+  <div id="hud">
+    <div class="hud-top">
+      <div class="hud-pill" id="hudNameBtn" style="cursor:pointer;" title="Modify Name">
+        <canvas class="avatar-mini" id="hudAvatar" width="26" height="16"></canvas>
+        <span id="hudNameText">SWIMMER</span>
+        <span style="color:var(--c-gold);">✎</span>
+      </div>
+
+      <div class="hud-center-stats">
+        <div id="hudRank" class="hud-rank">1ST/1</div>
+        <div id="hudTimer" class="hud-timer">00.0S</div>
+        <svg id="proxEgg" class="prox-egg" viewBox="0 0 8 8" shape-rendering="crispEdges">
+          <rect x="2" y="1" width="4" height="6" fill="#fff9e6"/>
+          <rect x="1" y="2" width="6" height="4" fill="#fff9e6"/>
+          <rect x="3" y="3" width="2" height="2" fill="#ffe680"/>
+        </svg>
+      </div>
+
+      <div class="hud-pill">
+        <button id="hudMicBtn" class="g-btn dark sm muted">
+          <span class="eq" id="hudEq"><i></i><i></i><i></i></span>
+        </button>
+        <button id="hudSfxBtn" class="g-btn dark sm live">SFX</button>
+        <button id="hudExitBtn" class="g-btn dark sm">EXIT</button>
+      </div>
+    </div>
+
+    <!-- ATP Surge Meter -->
+    <div class="atp-hud">
+      <div class="atp-label">
+        <span>ATP</span>
+        <span id="draftTag" style="color:var(--c-gold); display:none;">DRAFT!</span>
+      </div>
+      <div class="atp-track">
+        <div id="atpFill" class="atp-fill"></div>
+      </div>
+    </div>
+
+    <!-- Mobile / Action Boost Pad -->
+    <button id="boostPad" type="button">
+      <svg class="px-ico" style="width:20px; height:20px;" viewBox="0 0 8 8" shape-rendering="crispEdges">
+        <rect x="4" y="0" width="2" height="2" fill="currentColor"/>
+        <rect x="3" y="2" width="2" height="2" fill="currentColor"/>
+        <rect x="2" y="3" width="4" height="1" fill="currentColor"/>
+        <rect x="3" y="4" width="2" height="2" fill="currentColor"/>
+        <rect x="2" y="6" width="2" height="2" fill="currentColor"/>
+      </svg>
+      <span>BOOST</span>
+    </button>
+  </div>
+
+  <!-- ==================== COUNTDOWN / VICTORY BANNER ==================== -->
+  <div id="banner" class="g-frame">
+    <h1 id="bannerTitle">3</h1>
+    <p id="bannerSub"></p>
+    <div class="banner-actions">
+      <button id="bannerPlayAgainBtn" class="g-btn gold" style="display:none;">AGAIN</button>
+      <button id="bannerMenuBtn" class="g-btn dark" style="display:none;">MENU</button>
+    </div>
+  </div>
+
+  <!-- ==================== RENAME MODAL ==================== -->
+  <div id="renameModal">
+    <div class="g-frame menu-card" style="max-width:320px;">
+      <div style="font-size:10px; text-align:center;">EDIT NAME</div>
+      <input id="renameInput" class="g-input" maxlength="14" placeholder="NAME...">
+      <div class="menu-grid">
+        <button id="renameCancelBtn" class="g-btn dark">BACK</button>
+        <button id="renameSaveBtn" class="g-btn gold">SAVE</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="audioPool" style="display:none;"></div>
+
+  <script>
+    (() => {
+      // ==================== RETRO BIO-SYNTH SFX ENGINE ====================
+      let sfxEnabled = true;
+      let sfxCtx = null;
+      let lastBumpSfxAt = 0;
+      let nextHeartbeatAt = 0;
+
+      function ensureSfxCtx() {
+        if (!sfxEnabled) return null;
+        if (!sfxCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return null;
+          sfxCtx = new AC();
+        }
+        if (sfxCtx.state === 'suspended') sfxCtx.resume().catch(() => {});
+        return sfxCtx;
+      }
+
+      function playTone(freqStart, freqEnd, dur, type = 'square', vol = 0.08, delay = 0) {
+        const ctxA = ensureSfxCtx();
+        if (!ctxA) return;
+        const t0 = ctxA.currentTime + delay;
+        const osc = ctxA.createOscillator();
+        const gain = ctxA.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freqStart, t0);
+        if (freqEnd !== freqStart) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), t0 + dur);
+        }
+        gain.gain.setValueAtTime(vol, t0);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+        osc.connect(gain);
+        gain.connect(ctxA.destination);
+        osc.start(t0);
+        osc.stop(t0 + dur + 0.01);
+      }
+
+      function sfxHover() { playTone(520, 620, 0.03, 'triangle', 0.025); }
+      function sfxClick() { playTone(680, 920, 0.055, 'square', 0.055); }
+      function sfxCountdown(go) {
+        if (go) {
+          playTone(523, 784, 0.14, 'square', 0.08);
+          playTone(784, 1046, 0.22, 'triangle', 0.09, 0.05);
+        } else {
+          playTone(440, 440, 0.09, 'square', 0.065);
+        }
+      }
+      function sfxBoost() { playTone(150, 390, 0.14, 'triangle', 0.075); }
+      function sfxBump() {
+        const now = performance.now();
+        if (now - lastBumpSfxAt < 180) return;
+        lastBumpSfxAt = now;
+        playTone(105, 48, 0.08, 'sine', 0.08);
+      }
+      function sfxHeartbeat() {
+        playTone(68, 42, 0.09, 'sine', 0.09);
+        playTone(78, 45, 0.09, 'sine', 0.07, 0.14);
+      }
+      function sfxCutsceneHit() {
+        playTone(220, 88, 0.35, 'sine', 0.12);
+        playTone(440, 660, 0.3, 'triangle', 0.06, 0.1);
+      }
+      function sfxCutsceneFuse() {
+        playTone(330, 880, 0.45, 'triangle', 0.09);
+      }
+      function sfxWin() {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, i) => playTone(n, n, 0.2, 'square', 0.075, i * 0.09));
+      }
+
+      // Attach subtle hover blip to interactive buttons
+      document.querySelectorAll('.g-btn').forEach((btn) => {
+        btn.addEventListener('mouseenter', () => { if (!btn.disabled) sfxHover(); });
+      });
+
+      // ==================== RESPONSIVE PIXEL CANVAS ====================
+      const canvas = document.getElementById('game');
+      const ctx = canvas.getContext('2d', { alpha: false });
+      const labelsCanvas = document.getElementById('labels');
+      const lctx = labelsCanvas.getContext('2d');
+
+      const lightCanvas = document.createElement('canvas');
+      const lightCtx = lightCanvas.getContext('2d');
+
+      let PIXEL_SIZE = 3;
+      let vw = 0;
+      let vh = 0;
+
+      const WORLD_W = 1950;
+      const WORLD_H = 980;
+      const CANAL_STEP = 12;
+
+      function resize() {
+        const minDim = Math.min(window.innerWidth, window.innerHeight);
+        PIXEL_SIZE = minDim < 620 ? 2 : 3;
+
+        vw = Math.max(96, Math.ceil(window.innerWidth / PIXEL_SIZE));
+        vh = Math.max(96, Math.ceil(window.innerHeight / PIXEL_SIZE));
+        canvas.width = vw;
+        canvas.height = vh;
+        lightCanvas.width = vw;
+        lightCanvas.height = vh;
+        ctx.imageSmoothingEnabled = false;
+
+        const dpr = window.devicePixelRatio || 1;
+        labelsCanvas.width = Math.floor(window.innerWidth * dpr);
+        labelsCanvas.height = Math.floor(window.innerHeight * dpr);
+        lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener('resize', resize);
+      resize();
+
+      // ==================== MINI AVATAR WIDGETS ====================
+      const titleAvatarCtx = document.getElementById('titleAvatar').getContext('2d');
+      const hudAvatarCtx = document.getElementById('hudAvatar').getContext('2d');
+      function renderMiniAvatars(t) {
+        [titleAvatarCtx, hudAvatarCtx].forEach((actx) => {
+          actx.clearRect(0, 0, 26, 16);
+          actx.fillStyle = '#ffffff';
+          // Head
+          actx.fillRect(16, 6, 5, 4);
+          actx.fillRect(21, 7, 1, 2);
+          // Wiggling pixel tail
+          for (let i = 0; i < 12; i++) {
+            const x = 15 - i;
+            const y = 7 + Math.round(Math.sin(t * 14 + i * 0.65) * (0.4 + i * 0.22));
+            actx.fillRect(x, y, 1, 1);
+          }
+        });
+      }
+
+      // ==================== INPUT (CURSOR / TOUCH / BOOST) ====================
+      const pointer = {
+        screenX: window.innerWidth * 0.72,
+        screenY: window.innerHeight * 0.5
+      };
+      let keyBoost = false;
+      let mouseBoost = false;
+      let padBoost = false;
+      let wasBoosting = false;
+
+      window.addEventListener('mousemove', (e) => {
+        pointer.screenX = e.clientX;
+        pointer.screenY = e.clientY;
+      }, { passive: true });
+
+      canvas.addEventListener('mousedown', (e) => {
+        if (e.button === 0 && gamePhase === 'racing') {
+          ensureSfxCtx();
+          mouseBoost = true;
+        }
+      });
+      window.addEventListener('mouseup', () => { mouseBoost = false; });
+
+      canvas.addEventListener('touchstart', (e) => {
+        ensureSfxCtx();
+        if (e.touches.length > 0) {
+          e.preventDefault();
+          pointer.screenX = e.touches[0].clientX;
+          pointer.screenY = e.touches[0].clientY;
+        }
+      }, { passive: false });
+
+      canvas.addEventListener('touchmove', (e) => {
+        if (e.touches.length > 0) {
+          e.preventDefault();
+          pointer.screenX = e.touches[0].clientX;
+          pointer.screenY = e.touches[0].clientY;
+        }
+      }, { passive: false });
+
+      window.addEventListener('keydown', (e) => {
+        if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+        if (e.code === 'Space') {
+          e.preventDefault();
+          ensureSfxCtx();
+          keyBoost = true;
+        } else if (e.key === 'm' || e.key === 'M') {
+          toggleMic();
+        }
+      });
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'Space') keyBoost = false;
+      });
+
+      const boostPad = document.getElementById('boostPad');
+      function setPadBoost(active) {
+        padBoost = active;
+        boostPad.classList.toggle('active', active);
+      }
+      boostPad.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        ensureSfxCtx();
+        setPadBoost(true);
+      }, { passive: false });
+      boostPad.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setPadBoost(false);
+      }, { passive: false });
+      boostPad.addEventListener('touchcancel', () => setPadBoost(false));
+      boostPad.addEventListener('mousedown', (e) => {
+        e.stopPropagation();
+        ensureSfxCtx();
+        setPadBoost(true);
+      });
+      window.addEventListener('mouseup', () => setPadBoost(false));
+
+      // ==================== SEEDED SMOOTH ANATOMICAL CANAL ====================
+      function mulberry32(a) {
+        return function () {
+          let t = (a += 0x6D2B79F5);
+          t = Math.imul(t ^ (t >>> 15), t | 1);
+          t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      let worldSeed = 1024;
+      let startPos = { x: 95, y: WORLD_H * 0.5 };
+      let eggCell = { x: WORLD_W - 140, y: WORLD_H * 0.5, r: 17 };
+
+      let topWall = [];
+      let botWall = [];
+      let tissueFolds = [];
+      let foldCircles = [];
+      let fluidMotes = [];
+
+      function distToSegment(px, py, ax, ay, bx, by) {
+        const vx = bx - ax;
+        const vy = by - ay;
+        const wx = px - ax;
+        const wy = py - ay;
+        const c1 = vx * wx + vy * wy;
+        if (c1 <= 0) return { d: Math.hypot(px - ax, py - ay), cx: ax, cy: ay };
+        const c2 = vx * vx + vy * vy;
+        if (c2 <= c1) return { d: Math.hypot(px - bx, py - by), cx: bx, cy: by };
+        const b = c1 / c2;
+        const cx = ax + b * vx;
+        const cy = ay + b * vy;
+        return { d: Math.hypot(px - cx, py - cy), cx, cy };
+      }
+
+      function generateWorld(seed) {
+        worldSeed = seed;
+        const rand = mulberry32(seed);
+
+        topWall = [];
+        botWall = [];
+        tissueFolds = [];
+        foldCircles = [];
+        fluidMotes = [];
+
+        const p1 = rand() * Math.PI * 2;
+        const p2 = rand() * Math.PI * 2;
+        const p3 = rand() * Math.PI * 2;
+        const rugaePhase = rand() * Math.PI * 2;
+
+        function canalCenterY(x) {
+          const u = x / WORLD_W;
+          return (
+            WORLD_H * 0.5 +
+            Math.sin(u * 4.8 + p1) * 155 +
+            Math.sin(u * 9.2 + p2) * 68 +
+            Math.cos(u * 2.2 + p3) * 55
+          );
+        }
+
+        function canalHalfWidth(x) {
+          const u = x / WORLD_W;
+          if (u < 0.08) return 155;
+          if (u > 0.88) return 175;
+          const cervixPinch = Math.exp(-Math.pow((u - 0.78) / 0.065, 2)) * 72;
+          const base = 158 + Math.sin(u * 10.5 + p2) * 48 + Math.cos(u * 5.2 + p1) * 26;
+          return Math.max(60, base - cervixPinch);
+        }
+
+        // Smooth, pillowy, rounded undulating mucosal folds (zero sharp spikes!)
+        const count = Math.ceil(WORLD_W / CANAL_STEP) + 1;
+        for (let i = 0; i < count; i++) {
+          const x = i * CANAL_STEP;
+          const cy = canalCenterY(x);
+          const hw = canalHalfWidth(x);
+
+          // Broad rounded waves (~110-200px wide) so folds look soft and fleshy
+          const pillowTop = Math.sin(x * 0.033 + rugaePhase) * 15 + Math.sin(x * 0.068 + 0.5) * 6;
+          const pillowBot = Math.sin(x * 0.031 + rugaePhase + 1.8) * 15 + Math.cos(x * 0.064) * 6;
+
+          topWall.push({ x, y: Math.max(18, cy - hw + pillowTop) });
+          botWall.push({ x, y: Math.min(WORLD_H - 18, cy + hw + pillowBot) });
+        }
+
+        startPos = { x: 95, y: canalCenterY(95) };
+        eggCell = {
+          x: WORLD_W - (115 + rand() * 55),
+          y: canalCenterY(WORLD_W - 140) + (rand() - 0.5) * 105,
+          r: 17
+        };
+
+        const safePath = [];
+        for (let x = 60; x <= WORLD_W - 60; x += 40) {
+          const offset = Math.sin((x / WORLD_W) * 12.0 + p3) * 32;
+          safePath.push({ x, y: canalCenterY(x) + offset });
+        }
+
+        // Smooth rounded internal mucosal cushions / tissue folds
+        let tries = 0;
+        while (tissueFolds.length < 30 && tries < 650) {
+          tries++;
+          const cx = 190 + rand() * (WORLD_W - 360);
+          const cyCenter = canalCenterY(cx);
+          const hw = canalHalfWidth(cx);
+          const cy = cyCenter + (rand() - 0.5) * (hw * 1.4);
+
+          if (Math.hypot(cx - startPos.x, cy - startPos.y) < 105) continue;
+          if (Math.hypot(cx - eggCell.x, cy - eggCell.y) < 95) continue;
+
+          const numLobes = 3 + Math.floor(rand() * 3);
+          const foldAngle = (rand() - 0.5) * Math.PI * 0.8;
+          const curveDir = rand() < 0.5 ? 1 : -1;
+          const baseR = 16 + rand() * 14;
+          const lobes = [];
+          let valid = true;
+
+          let lx = cx;
+          let ly = cy;
+          let ang = foldAngle;
+          for (let k = 0; k < numLobes; k++) {
+            const taper = 1 - Math.abs(k - (numLobes - 1) * 0.5) / numLobes * 0.35;
+            const r = baseR * taper;
+            for (let s = 0; s < safePath.length; s++) {
+              if (Math.hypot(lx - safePath[s].x, ly - safePath[s].y) < r + 32) {
+                valid = false;
+                break;
+              }
+            }
+            if (!valid) break;
+            lobes.push({ x: lx, y: ly, r });
+            ang += curveDir * (0.22 + rand() * 0.22);
+            lx += Math.cos(ang) * (r * 0.88);
+            ly += Math.sin(ang) * (r * 0.88);
+          }
+
+          if (!valid) continue;
+          tissueFolds.push(lobes);
+          for (let k = 0; k < lobes.length; k++) foldCircles.push(lobes[k]);
+        }
+
+        for (let i = 0; i < 190; i++) {
+          const mx = 40 + rand() * (WORLD_W - 80);
+          const cy = canalCenterY(mx);
+          const hw = canalHalfWidth(mx);
+          const my = cy + (rand() - 0.5) * (hw * 1.7);
+          fluidMotes.push({ x: mx, y: my, phase: rand() * Math.PI * 2 });
+        }
+      }
+
+      generateWorld(1024);
+
+      // ==================== SPERM PHYSICS & JUICE ====================
+      const NUM_SEGMENTS = 26;
+      const SEG_LEN = 1.32;
+
+      function wrapAngle(a) {
+        while (a > Math.PI) a -= Math.PI * 2;
+        while (a < -Math.PI) a += Math.PI * 2;
+        return a;
+      }
+
+      function createRacer(id, name, isLocal, isBot = false, spawnIdx = 0) {
+        const yOffset = ((spawnIdx % 5) - 2) * 18;
+        const x = startPos.x + Math.floor(spawnIdx / 5) * -16;
+        const y = startPos.y + yOffset;
+        const spine = [];
+        for (let i = 0; i < NUM_SEGMENTS; i++) {
+          spine.push({ x: x - (i + 1) * SEG_LEN, y });
+        }
+        return {
+          id,
+          name,
+          isLocal,
+          isBot,
+          x,
+          y,
+          vx: 0,
+          vy: 0,
+          angle: 0,
+          angularVel: 0,
+          phase: Math.random() * Math.PI * 2,
+          effort: 0.35,
+          atp: 100,
+          boosting: false,
+          boostLocked: false,
+          slipstream: false,
+          visualAngle: 0,
+          anchorX: x - 3.2,
+          anchorY: y,
+          spine,
+          micOn: false,
+          speaking: false,
+          alpha: 1,
+          tx: x,
+          ty: y,
+          tAngle: 0,
+          tEffort: 0.35,
+          tPhase: 0,
+          tBoosting: false,
+          lastClientStateAt: 0,
+          botTarget: { x: x + 120, y },
+          botTimer: 0
+        };
+      }
+
+      function updateSpine(racer, dt) {
+        const yawAmp = 0.09 + racer.effort * 0.07 + (racer.boosting ? 0.04 : 0);
+        const yaw = Math.sin(-racer.phase + 0.45) * yawAmp;
+        racer.visualAngle = racer.angle + yaw;
+
+        const neckOffset = 3.2;
+        racer.anchorX = racer.x - Math.cos(racer.visualAngle) * neckOffset;
+        racer.anchorY = racer.y - Math.sin(racer.visualAngle) * neckOffset;
+
+        const stiffness = 1 - Math.exp(-16.0 * dt);
+        let prevX = racer.anchorX;
+        let prevY = racer.anchorY;
+        let prevDirX = -Math.cos(racer.visualAngle);
+        let prevDirY = -Math.sin(racer.visualAngle);
+
+        for (let i = 0; i < NUM_SEGMENTS; i++) {
+          const node = racer.spine[i];
+          const bendWeight = Math.max(0.15, 0.72 - (i / NUM_SEGMENTS) * 0.52);
+          const idealX = prevX + prevDirX * SEG_LEN;
+          const idealY = prevY + prevDirY * SEG_LEN;
+
+          node.x += (idealX - node.x) * stiffness * bendWeight;
+          node.y += (idealY - node.y) * stiffness * bendWeight;
+
+          let sx = node.x - prevX;
+          let sy = node.y - prevY;
+          let sLen = Math.hypot(sx, sy);
+          if (sLen < 0.0001) {
+            sx = prevDirX;
+            sy = prevDirY;
+            sLen = 1;
+          }
+          const nx = sx / sLen;
+          const ny = sy / sLen;
+
+          node.x = prevX + nx * SEG_LEN;
+          node.y = prevY + ny * SEG_LEN;
+
+          prevX = node.x;
+          prevY = node.y;
+          prevDirX = nx;
+          prevDirY = ny;
+        }
+      }
+
+      function spawnWallImpact(x, y, nx, ny, isLocal) {
+        if (isLocal) {
+          camShake = Math.max(camShake, 1.8);
+          sfxBump();
+        }
+        for (let i = 0; i < 4; i++) {
+          const spread = (Math.random() - 0.5) * 1.4;
+          const a = Math.atan2(ny, nx) + spread;
+          const sp = 14 + Math.random() * 28;
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(a) * sp,
+            vy: Math.sin(a) * sp,
+            life: 0.25 + Math.random() * 0.2
+          });
+        }
+      }
+
+      function resolveWallChainCollision(racer, wall, isTop, headR) {
+        const idxCenter = Math.floor(racer.x / CANAL_STEP);
+        const startI = Math.max(0, idxCenter - 2);
+        const endI = Math.min(wall.length - 2, idxCenter + 2);
+
+        for (let i = startI; i <= endI; i++) {
+          const a = wall[i];
+          const b = wall[i + 1];
+          const res = distToSegment(racer.x, racer.y, a.x, a.y, b.x, b.y);
+          if (res.d < headR && res.d > 0.0001) {
+            const nx = (racer.x - res.cx) / res.d;
+            const ny = (racer.y - res.cy) / res.d;
+            racer.x = res.cx + nx * headR;
+            racer.y = res.cy + ny * headR;
+            const vn = racer.vx * nx + racer.vy * ny;
+            if (vn < -18) spawnWallImpact(res.cx, res.cy, nx, ny, racer.isLocal);
+            if (vn < 0) {
+              racer.vx -= nx * vn * 1.1;
+              racer.vy -= ny * vn * 1.1;
+            }
+          }
+        }
+        const iSafe = Math.max(0, Math.min(wall.length - 2, idxCenter));
+        const t = Math.max(0, Math.min(1, (racer.x - wall[iSafe].x) / CANAL_STEP));
+        const wallY = wall[iSafe].y + (wall[iSafe + 1].y - wall[iSafe].y) * t;
+        if (isTop && racer.y < wallY + headR) {
+          racer.y = wallY + headR;
+          if (racer.vy < 0) racer.vy *= -0.2;
+        } else if (!isTop && racer.y > wallY - headR) {
+          racer.y = wallY - headR;
+          if (racer.vy > 0) racer.vy *= -0.2;
+        }
+      }
+
+      function stepRacerPhysics(racer, targetX, targetY, wantsBoost, dt, canMove) {
+        if (!canMove) {
+          racer.effort = 0.22;
+          racer.boosting = false;
+          racer.phase += 9.5 * dt;
+          updateSpine(racer, dt);
+          return;
+        }
+
+        racer.slipstream = false;
+        racers.forEach((other) => {
+          if (other.id === racer.id) return;
+          const dx = other.x - racer.x;
+          const dy = other.y - racer.y;
+          const d = Math.hypot(dx, dy);
+          if (d > 14 && d < 64) {
+            const dirDot = (dx / d) * Math.cos(racer.angle) + (dy / d) * Math.sin(racer.angle);
+            if (dirDot > 0.55) racer.slipstream = true;
+          }
+        });
+
+        if (racer.atp <= 1) racer.boostLocked = true;
+        if (racer.atp >= 18) racer.boostLocked = false;
+
+        racer.boosting = wantsBoost && !racer.boostLocked && racer.atp > 0;
+        if (racer.boosting) {
+          racer.atp = Math.max(0, racer.atp - 38 * dt);
+        } else {
+          const regen = racer.slipstream ? 30 : 18;
+          racer.atp = Math.min(100, racer.atp + regen * dt);
+        }
+
+        if (racer.isLocal) {
+          if (racer.boosting && !wasBoosting) {
+            sfxBoost();
+            try { navigator.vibrate?.(12); } catch (_) {}
+          }
+          wasBoosting = racer.boosting;
+          if (racer.boosting) camShake = Math.max(camShake, 0.7);
+        }
+
+        const dx = targetX - racer.x;
+        const dy = targetY - racer.y;
+        const dist = Math.hypot(dx, dy);
+
+        const desiredEffort = racer.boosting
+          ? 1.25
+          : Math.min(1.0, Math.max(0.28, dist / 85));
+        racer.effort += (desiredEffort - racer.effort) * (1 - Math.exp(-5.0 * dt));
+
+        let desiredAngle = racer.angle;
+        if (dist > 8) {
+          desiredAngle = Math.atan2(dy, dx);
+        } else if (dist > 0.001) {
+          desiredAngle = Math.atan2(dy, dx) + Math.PI * 0.55;
+        }
+
+        const angleDiff = wrapAngle(desiredAngle - racer.angle);
+        racer.angularVel += (angleDiff * 22.0 - racer.angularVel * 6.5) * dt;
+        racer.angle = wrapAngle(racer.angle + racer.angularVel * dt);
+
+        const beatFreq = 11.5 + racer.effort * 14.5 + (racer.boosting ? 8.5 : 0);
+        racer.phase += beatFreq * dt;
+
+        const strokePulse = 1.0 + 0.14 * Math.cos(racer.phase * 2.0);
+        const boostMult = racer.boosting ? 1.65 : (racer.slipstream ? 1.22 : 1.0);
+        const baseThrust = (56.0 + racer.effort * 142.0) * strokePulse * boostMult;
+
+        racer.vx += Math.cos(racer.angle) * baseThrust * dt;
+        racer.vy += Math.sin(racer.angle) * baseThrust * dt;
+
+        const dragFactor = Math.exp(-4.6 * dt);
+        racer.vx *= dragFactor;
+        racer.vy *= dragFactor;
+
+        racer.x += racer.vx * dt;
+        racer.y += racer.vy * dt;
+
+        if (racer.boosting && Math.random() < 0.65) {
+          particles.push({
+            x: racer.anchorX + (Math.random() - 0.5) * 3,
+            y: racer.anchorY + (Math.random() - 0.5) * 3,
+            vx: -Math.cos(racer.angle) * 20 + (Math.random() - 0.5) * 14,
+            vy: -Math.sin(racer.angle) * 20 + (Math.random() - 0.5) * 14,
+            life: 0.32 + Math.random() * 0.22
+          });
+        }
+
+        const margin = 10;
+        if (racer.x < margin) { racer.x = margin; racer.vx = Math.abs(racer.vx) * 0.3; }
+        if (racer.x > WORLD_W - margin) { racer.x = WORLD_W - margin; racer.vx = -Math.abs(racer.vx) * 0.3; }
+
+        const headR = 4.2;
+        resolveWallChainCollision(racer, topWall, true, headR);
+        resolveWallChainCollision(racer, botWall, false, headR);
+
+        for (let i = 0; i < foldCircles.length; i++) {
+          const o = foldCircles[i];
+          const ox = racer.x - o.x;
+          const oy = racer.y - o.y;
+          const od = Math.hypot(ox, oy);
+          const minD = headR + o.r;
+          if (od < minD && od > 0.0001) {
+            const nx = ox / od;
+            const ny = oy / od;
+            racer.x = o.x + nx * minD;
+            racer.y = o.y + ny * minD;
+            const vn = racer.vx * nx + racer.vy * ny;
+            if (vn < -18) spawnWallImpact(o.x + nx * o.r, o.y + ny * o.r, nx, ny, racer.isLocal);
+            if (vn < 0) {
+              racer.vx -= nx * vn * 1.15;
+              racer.vy -= ny * vn * 1.15;
+            }
+          }
+        }
+
+        racers.forEach((other) => {
+          if (other.id === racer.id) return;
+          const rx = racer.x - other.x;
+          const ry = racer.y - other.y;
+          const rd = Math.hypot(rx, ry);
+          const minR = 7.5;
+          if (rd < minR && rd > 0.001) {
+            const nx = rx / rd;
+            const ny = ry / rd;
+            const push = (minR - rd) * 0.5;
+            racer.x += nx * push;
+            racer.y += ny * push;
+            racer.vx += nx * 24 * dt;
+            racer.vy += ny * 24 * dt;
+          }
+        });
+
+        updateSpine(racer, dt);
+      }
+
+      function stepBotTarget(bot, dt) {
+        bot.botTimer -= dt;
+        const distEgg = Math.hypot(eggCell.x - bot.x, eggCell.y - bot.y);
+        if (distEgg < 210) {
+          bot.botTarget.x = eggCell.x;
+          bot.botTarget.y = eggCell.y;
+          return true;
+        }
+        const idx = Math.max(0, Math.min(topWall.length - 1, Math.floor((bot.x + 60) / CANAL_STEP)));
+        const midCanalY = (topWall[idx].y + botWall[idx].y) * 0.5;
+
+        if (bot.botTimer <= 0) {
+          bot.botTimer = 0.35 + Math.random() * 0.45;
+          bot.botTarget.x = Math.min(WORLD_W - 60, bot.x + 85 + Math.random() * 75);
+          bot.botTarget.y = midCanalY + (Math.random() - 0.5) * 90;
+        }
+        for (let i = 0; i < foldCircles.length; i++) {
+          const o = foldCircles[i];
+          const dx = bot.x - o.x;
+          const dy = bot.y - o.y;
+          const d = Math.hypot(dx, dy);
+          if (d < o.r + 32 && d > 0.01) {
+            bot.botTarget.x += (dx / d) * 160 * dt;
+            bot.botTarget.y += (dy / d) * 160 * dt;
+          }
+        }
+        return bot.atp > 65 && Math.random() < 0.04;
+      }
+
+      // ==================== ATTRACT MODE DEMO SPERMS ====================
+      const demoRacers = [
+        createRacer('demo-1', '', false, true, 0),
+        createRacer('demo-2', '', false, true, 2),
+        createRacer('demo-3', '', false, true, 4)
+      ];
+      demoRacers[0].x = 220; demoRacers[1].x = 180; demoRacers[2].x = 260;
+
+      // ==================== GAME, CUTSCENE & NETWORK STATE ====================
+      let myId = 'local';
+      let myName = 'SWIMMER';
+      try { myName = localStorage.getItem('eggRaceName') || myName; } catch (_) {}
+      let mode = 'title';
+      let isHost = false;
+      let roomCode = '';
+      let peer = null;
+
+      const hostConns = new Map();
+      let clientConn = null;
+      const voiceCalls = new Map();
+      const audioEls = new Map();
+
+      let localMicStream = null;
+      let fallbackSilentStream = null;
+      let micEnabled = false;
+      let micSpeaking = false;
+      let analyser = null;
+      let analyserData = null;
+
+      const racers = new Map();
+      let bots = [];
+      let gamePhase = 'title'; // 'title' | 'lobby' | 'countdown' | 'racing' | 'cutscene' | 'finished'
+      let countdownVal = 3;
+      let raceStartMs = 0;
+      let particles = [];
+      let shockwaves = [];
+      let camShake = 0;
+      let camZoom = 1.0;
+
+      // Cutscene state
+      let cutscene = {
+        time: 0,
+        winner: null,
+        entryAngle: 0,
+        fused: false,
+        ringTriggered: false,
+        bannerShown: false
+      };
+
+      const cam = { x: startPos.x - vw * 0.5, y: startPos.y - vh * 0.5 };
+
+      // ==================== UI REFERENCES ====================
+      const titleScreen = document.getElementById('titleScreen');
+      const titleNameBadge = document.getElementById('titleNameBadge');
+      const titleNameText = document.getElementById('titleNameText');
+      const titleMicBtn = document.getElementById('titleMicBtn');
+      const titleEq = document.getElementById('titleEq');
+      const titleSfxBtn = document.getElementById('titleSfxBtn');
+      const modeCard = document.getElementById('modeCard');
+      const quickSoloBtn = document.getElementById('quickSoloBtn');
+      const createBtn = document.getElementById('createBtn');
+      const openJoinBtn = document.getElementById('openJoinBtn');
+      const joinBox = document.getElementById('joinBox');
+      const codeInput = document.getElementById('codeInput');
+      const joinBtn = document.getElementById('joinBtn');
+      const statusMsg = document.getElementById('statusMsg');
+
+      const roomPanel = document.getElementById('roomPanel');
+      const displayCode = document.getElementById('displayCode');
+      const copyCodeBtn = document.getElementById('copyCodeBtn');
+      const leaveRoomBtn = document.getElementById('leaveRoomBtn');
+      const roomEditNameBtn = document.getElementById('roomEditNameBtn');
+      const rosterList = document.getElementById('rosterList');
+      const roomMicBtn = document.getElementById('roomMicBtn');
+      const addBotBtn = document.getElementById('addBotBtn');
+      const startRaceBtn = document.getElementById('startRaceBtn');
+      const waitHostMsg = document.getElementById('waitHostMsg');
+      const roomStatusMsg = document.getElementById('roomStatusMsg');
+
+      const progressText = document.getElementById('progressText');
+      const progressFill = document.getElementById('progressFill');
+      const progressTrack = progressFill.parentElement;
+
+      const hudEl = document.getElementById('hud');
+      const hudNameBtn = document.getElementById('hudNameBtn');
+      const hudNameText = document.getElementById('hudNameText');
+      const hudRank = document.getElementById('hudRank');
+      const hudTimer = document.getElementById('hudTimer');
+      const proxEgg = document.getElementById('proxEgg');
+      const hudMicBtn = document.getElementById('hudMicBtn');
+      const hudEq = document.getElementById('hudEq');
+      const hudSfxBtn = document.getElementById('hudSfxBtn');
+      const hudExitBtn = document.getElementById('hudExitBtn');
+      const atpFill = document.getElementById('atpFill');
+      const draftTag = document.getElementById('draftTag');
+
+      const bannerEl = document.getElementById('banner');
+      const bannerTitle = document.getElementById('bannerTitle');
+      const bannerSub = document.getElementById('bannerSub');
+      const bannerPlayAgainBtn = document.getElementById('bannerPlayAgainBtn');
+      const bannerMenuBtn = document.getElementById('bannerMenuBtn');
+
+      const renameModal = document.getElementById('renameModal');
+      const renameInput = document.getElementById('renameInput');
+      const renameSaveBtn = document.getElementById('renameSaveBtn');
+      const renameCancelBtn = document.getElementById('renameCancelBtn');
+
+      function sanitizeName(raw) {
+        const trimmed = (typeof raw === 'string' ? raw : '').trim().slice(0, 14);
+        return trimmed || 'SWIMMER-' + Math.floor(10 + Math.random() * 89);
+      }
+
+      function loadProgress() {
+        try {
+          const saved = JSON.parse(localStorage.getItem('ovumRushProgress') || '{}');
+          return {
+            xp: Number.isFinite(saved.xp) && saved.xp >= 0 ? Math.floor(saved.xp) : 0,
+            wins: Number.isFinite(saved.wins) && saved.wins >= 0 ? Math.floor(saved.wins) : 0,
+            streak: Number.isFinite(saved.streak) && saved.streak >= 0 ? Math.floor(saved.streak) : 0,
+            bestMs: Number.isFinite(saved.bestMs) && saved.bestMs > 0 ? Math.floor(saved.bestMs) : null
+          };
+        } catch (_) {
+          return { xp: 0, wins: 0, streak: 0, bestMs: null };
+        }
+      }
+
+      const progress = loadProgress();
+      function progressLevel() { return Math.floor(progress.xp / 500) + 1; }
+      function updateProgressUI() {
+        const levelXp = progress.xp % 500;
+        progressText.textContent = `LV ${progressLevel()} · ${levelXp}/500 XP`;
+        progressFill.style.width = `${(levelXp / 500) * 100}%`;
+        progressTrack.setAttribute('aria-valuenow', String(levelXp));
+        progressTrack.setAttribute('aria-valuetext', `${levelXp} of 500 XP to level ${progressLevel() + 1}`);
+      }
+      updateProgressUI();
+
+      myName = sanitizeName(myName);
+      function updateNameUI() {
+        titleNameText.textContent = myName;
+        hudNameText.textContent = myName;
+      }
+      updateNameUI();
+
+      function applyNewName(newNameRaw) {
+        const clean = sanitizeName(newNameRaw);
+        myName = clean;
+        try { localStorage.setItem('eggRaceName', clean); } catch (_) {}
+        updateNameUI();
+
+        const me = racers.get(myId);
+        if (me) me.name = clean;
+        refreshRosterUI();
+
+        if (mode === 'multi') {
+          if (isHost) {
+            broadcastHost({ type: 'rename', id: myId, name: clean });
+          } else if (clientConn && clientConn.open) {
+            clientConn.send({ type: 'rename', name: clean });
+          }
+        }
+      }
+
+      function openRenameModal() {
+        sfxClick();
+        renameInput.value = myName;
+        renameModal.style.display = 'flex';
+        setTimeout(() => renameInput.focus(), 30);
+      }
+      function closeRenameModal() { renameModal.style.display = 'none'; }
+
+      titleNameBadge.addEventListener('click', openRenameModal);
+      roomEditNameBtn.addEventListener('click', openRenameModal);
+      hudNameBtn.addEventListener('click', openRenameModal);
+      renameCancelBtn.addEventListener('click', () => { sfxClick(); closeRenameModal(); });
+      renameSaveBtn.addEventListener('click', () => {
+        sfxClick();
+        applyNewName(renameInput.value);
+        closeRenameModal();
+      });
+      renameInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          sfxClick();
+          applyNewName(renameInput.value);
+          closeRenameModal();
+        } else if (e.key === 'Escape') {
+          closeRenameModal();
+        }
+      });
+
+      // ==================== SFX & MIC TOGGLES ====================
+      function updateSfxButtons() {
+        const txt = sfxEnabled ? 'SFX' : 'MUTE';
+        titleSfxBtn.textContent = txt;
+        hudSfxBtn.textContent = txt;
+        titleSfxBtn.classList.toggle('live', sfxEnabled);
+        titleSfxBtn.classList.toggle('muted', !sfxEnabled);
+        hudSfxBtn.classList.toggle('live', sfxEnabled);
+        hudSfxBtn.classList.toggle('muted', !sfxEnabled);
+      }
+      function toggleSfx() {
+        sfxEnabled = !sfxEnabled;
+        if (sfxEnabled) sfxClick();
+        updateSfxButtons();
+      }
+      titleSfxBtn.addEventListener('click', toggleSfx);
+      hudSfxBtn.addEventListener('click', toggleSfx);
+
+      function getSilentStream() {
+        if (fallbackSilentStream) return fallbackSilentStream;
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          const actx = new AC();
+          const dest = actx.createMediaStreamDestination();
+          fallbackSilentStream = dest.stream;
+        } catch (e) {
+          fallbackSilentStream = new MediaStream();
+        }
+        return fallbackSilentStream;
+      }
+
+      function setupMicAnalyser(stream) {
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          const actx = new AC();
+          const src = actx.createMediaStreamSource(stream);
+          analyser = actx.createAnalyser();
+          analyser.fftSize = 256;
+          src.connect(analyser);
+          analyserData = new Uint8Array(analyser.frequencyBinCount);
+        } catch (e) {
+          analyser = null;
+        }
+      }
+
+      async function toggleMic() {
+        ensureSfxCtx();
+        if (!localMicStream) {
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            setStatus('MIC NEEDS HTTPS/LOCALHOST');
+            return;
+          }
+          try {
+            localMicStream = await navigator.mediaDevices.getUserMedia({
+              audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+              video: false
+            });
+            micEnabled = true;
+            setupMicAnalyser(localMicStream);
+
+            const newTrack = localMicStream.getAudioTracks()[0];
+            voiceCalls.forEach((call) => {
+              if (call.peerConnection) {
+                const sender = call.peerConnection.getSenders().find(s => s.track && s.track.kind === 'audio');
+                if (sender) sender.replaceTrack(newTrack).catch(() => {});
+              }
+            });
+          } catch (err) {
+            setStatus('LISTEN-ONLY MODE');
+            micEnabled = false;
+          }
+        } else {
+          micEnabled = !micEnabled;
+          localMicStream.getAudioTracks().forEach(t => { t.enabled = micEnabled; });
+        }
+
+        const me = racers.get(myId);
+        if (me) {
+          me.micOn = micEnabled;
+          if (!micEnabled) me.speaking = false;
+        }
+        updateMicButtons();
+      }
+
+      function updateMicButtons() {
+        roomMicBtn.textContent = micEnabled ? 'MIC:ON' : 'MIC:OFF';
+        [titleMicBtn, roomMicBtn, hudMicBtn].forEach((b) => {
+          b.classList.toggle('live', micEnabled);
+          b.classList.toggle('muted', !micEnabled);
+        });
+        if (!micEnabled) {
+          titleEq.classList.remove('active');
+          hudEq.classList.remove('active');
+        }
+      }
+
+      titleMicBtn.addEventListener('click', toggleMic);
+      roomMicBtn.addEventListener('click', toggleMic);
+      hudMicBtn.addEventListener('click', toggleMic);
+
+      function pollMicLevel() {
+        if (!micEnabled || !analyser || !analyserData) {
+          micSpeaking = false;
+          titleEq.classList.remove('active');
+          hudEq.classList.remove('active');
+          return;
+        }
+        analyser.getByteFrequencyData(analyserData);
+        let sum = 0;
+        for (let i = 0; i < analyserData.length; i++) sum += analyserData[i];
+        micSpeaking = (sum / analyserData.length) > 14;
+        titleEq.classList.toggle('active', micSpeaking);
+        hudEq.classList.toggle('active', micSpeaking);
+        const me = racers.get(myId);
+        if (me) me.speaking = micSpeaking;
+      }
+
+      function attachRemoteAudio(peerId, stream) {
+        let el = audioEls.get(peerId);
+        if (!el) {
+          el = document.createElement('audio');
+          el.autoplay = true;
+          el.playsInline = true;
+          document.getElementById('audioPool').appendChild(el);
+          audioEls.set(peerId, el);
+        }
+        el.srcObject = stream;
+        el.play().catch(() => {});
+      }
+
+      function cleanupVoice(peerId) {
+        const call = voiceCalls.get(peerId);
+        if (call) { try { call.close(); } catch (_) {} voiceCalls.delete(peerId); }
+        const el = audioEls.get(peerId);
+        if (el) { el.srcObject = null; el.remove(); audioEls.delete(peerId); }
+      }
+
+      function ensureVoiceMesh(peerIds) {
+        if (!peer) return;
+        const outStream = localMicStream || getSilentStream();
+        peerIds.forEach((otherId) => {
+          if (!otherId || otherId === myId || otherId.startsWith('bot-')) return;
+          if (voiceCalls.has(otherId)) return;
+          if (myId < otherId) {
+            const call = peer.call(otherId, outStream);
+            if (!call) return;
+            voiceCalls.set(otherId, call);
+            call.on('stream', (remoteStream) => attachRemoteAudio(otherId, remoteStream));
+            call.on('close', () => cleanupVoice(otherId));
+            call.on('error', () => cleanupVoice(otherId));
+          }
+        });
+      }
+
+      function bindIncomingCalls() {
+        peer.on('call', (call) => {
+          const outStream = localMicStream || getSilentStream();
+          call.answer(outStream);
+          voiceCalls.set(call.peer, call);
+          call.on('stream', (remoteStream) => attachRemoteAudio(call.peer, remoteStream));
+          call.on('close', () => cleanupVoice(call.peer));
+          call.on('error', () => cleanupVoice(call.peer));
+        });
+      }
+
+      // ==================== NAVIGATION & ROOM FLOW ====================
+      function setStatus(msg) {
+        statusMsg.textContent = msg;
+        roomStatusMsg.textContent = msg;
+      }
+
+      function randomRoomCode() {
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        let out = '';
+        for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
+        return out;
+      }
+
+      function refreshRosterUI() {
+        rosterList.innerHTML = '';
+        racers.forEach((r) => {
+          const row = document.createElement('div');
+          row.className = 'roster-row';
+
+          const left = document.createElement('span');
+          const dot = document.createElement('span');
+          dot.className = 'px-dot' + (r.speaking ? ' speaking' : '');
+          left.appendChild(dot);
+          left.appendChild(document.createTextNode(r.name + (r.id === myId ? ' *' : '')));
+
+          const right = document.createElement('span');
+          right.style.color = r.speaking ? '#7dffb3' : '#888888';
+          right.textContent = r.isBot ? 'BOT' : (r.micOn ? 'MIC' : 'MUTE');
+
+          row.appendChild(left);
+          row.appendChild(right);
+          rosterList.appendChild(row);
+        });
+      }
+
+      function resetCutsceneState() {
+        document.body.classList.remove('cutscene');
+        hudEl.classList.remove('cutscene-hide');
+        bannerEl.classList.remove('bottom-dock');
+        camZoom = 1.0;
+        shockwaves = [];
+        cutscene = {
+          time: 0,
+          winner: null,
+          entryAngle: 0,
+          fused: false,
+          ringTriggered: false,
+          bannerShown: false
+        };
+      }
+
+      let raceSequence = 0;
+      function leaveToTitle() {
+        sfxClick();
+        raceSequence++;
+        if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+        keyBoost = mouseBoost = padBoost = false;
+        setPadBoost(false);
+        if (peer) { try { peer.destroy(); } catch (_) {} peer = null; }
+        hostConns.clear();
+        clientConn = null;
+        Array.from(voiceCalls.keys()).forEach(cleanupVoice);
+        racers.clear();
+        bots = [];
+        mode = 'title';
+        gamePhase = 'title';
+        isHost = false;
+        roomCode = '';
+
+        resetCutsceneState();
+        createBtn.disabled = false;
+        joinBtn.disabled = false;
+        hudEl.style.display = 'none';
+        bannerEl.style.display = 'none';
+        roomPanel.style.display = 'none';
+        modeCard.style.display = 'flex';
+        titleScreen.style.display = 'flex';
+        setStatus('');
+      }
+
+      leaveRoomBtn.addEventListener('click', leaveToTitle);
+      hudExitBtn.addEventListener('click', leaveToTitle);
+      bannerMenuBtn.addEventListener('click', leaveToTitle);
+
+      // PLAY (SOLO + 4 BOTS)
+      quickSoloBtn.addEventListener('click', () => {
+        ensureSfxCtx();
+        sfxClick();
+        mode = 'solo';
+        isHost = true;
+        myId = 'solo-player';
+        racers.clear();
+        bots = [];
+        resetCutsceneState();
+
+        const seed = Math.floor(10000 + Math.random() * 900000);
+        generateWorld(seed);
+
+        const me = createRacer(myId, myName, true, false, 0);
+        me.micOn = micEnabled;
+        racers.set(myId, me);
+
+        ['ALPHA', 'BLINK', 'COMET', 'FLASH'].forEach((bn, idx) => {
+          const bid = 'bot-' + (idx + 1);
+          racers.set(bid, createRacer(bid, bn, false, true, idx + 1));
+          bots.push(bid);
+        });
+
+        titleScreen.style.display = 'none';
+        hudEl.style.display = 'block';
+        runCountdown();
+      });
+
+      openJoinBtn.addEventListener('click', () => {
+        sfxClick();
+        joinBox.style.display = joinBox.style.display === 'none' ? 'flex' : 'none';
+        if (joinBox.style.display === 'flex') codeInput.focus();
+      });
+
+      function enterRoomUI() {
+        modeCard.style.display = 'none';
+        roomPanel.style.display = 'flex';
+        displayCode.textContent = roomCode;
+        if (isHost) {
+          startRaceBtn.style.display = 'inline-flex';
+          addBotBtn.style.display = 'inline-flex';
+          waitHostMsg.style.display = 'none';
+        } else {
+          startRaceBtn.style.display = 'none';
+          addBotBtn.style.display = 'none';
+          waitHostMsg.style.display = 'block';
+        }
+        refreshRosterUI();
+      }
+
+      copyCodeBtn.addEventListener('click', () => {
+        sfxClick();
+        navigator.clipboard?.writeText(roomCode).catch(() => {});
+        copyCodeBtn.textContent = 'OK!';
+        setTimeout(() => (copyCodeBtn.textContent = 'COPY'), 1200);
+      });
+
+      function broadcastHost(msg) {
+        hostConns.forEach((conn) => { if (conn.open) conn.send(msg); });
+      }
+
+      function resetPositionsForRace() {
+        let idx = 0;
+        racers.forEach((r) => {
+          const yOff = ((idx % 6) - 2.5) * 16;
+          r.x = startPos.x + Math.floor(idx / 6) * -16;
+          r.y = startPos.y + yOff;
+          r.vx = 0;
+          r.vy = 0;
+          r.angle = 0;
+          r.angularVel = 0;
+          r.atp = 100;
+          r.alpha = 1;
+          r.boosting = false;
+          r.boostLocked = false;
+          r.tx = r.x;
+          r.ty = r.y;
+          for (let i = 0; i < NUM_SEGMENTS; i++) {
+            r.spine[i].x = r.x - (i + 1) * SEG_LEN;
+            r.spine[i].y = r.y;
+          }
+          idx++;
+        });
+      }
+
+      function startRaceHost() {
+        ensureSfxCtx();
+        sfxClick();
+        resetCutsceneState();
+        if (mode === 'solo') {
+          const seed = Math.floor(10000 + Math.random() * 900000);
+          generateWorld(seed);
+          resetPositionsForRace();
+          bannerEl.style.display = 'none';
+          runCountdown();
+          return;
+        }
+        if (!isHost) return;
+        const seed = Math.floor(10000 + Math.random() * 900000);
+        generateWorld(seed);
+        resetPositionsForRace();
+
+        titleScreen.style.display = 'none';
+        hudEl.style.display = 'block';
+        bannerEl.style.display = 'none';
+
+        broadcastHost({
+          type: 'start',
+          seed,
+          spawns: Array.from(racers.values()).map(r => ({
+            id: r.id, name: r.name, isBot: r.isBot, x: r.x, y: r.y
+          }))
+        });
+
+        runCountdown();
+      }
+
+      let countdownTimer = null;
+      function runCountdown() {
+        if (countdownTimer) clearInterval(countdownTimer);
+        const sequence = ++raceSequence;
+        gamePhase = 'countdown';
+        countdownVal = 3;
+        bannerEl.style.display = 'block';
+        bannerEl.classList.remove('bottom-dock');
+        bannerTitle.textContent = '3';
+        bannerSub.textContent = '';
+        bannerPlayAgainBtn.style.display = 'none';
+        bannerMenuBtn.style.display = 'none';
+        sfxCountdown(false);
+
+        countdownTimer = setInterval(() => {
+          if (sequence !== raceSequence) {
+            clearInterval(countdownTimer);
+            countdownTimer = null;
+            return;
+          }
+          countdownVal--;
+          if (countdownVal > 0) {
+            bannerTitle.textContent = String(countdownVal);
+            sfxCountdown(false);
+          } else {
+            clearInterval(countdownTimer);
+            countdownTimer = null;
+            gamePhase = 'racing';
+            raceStartMs = performance.now();
+            bannerTitle.textContent = 'SWIM!';
+            sfxCountdown(true);
+            setTimeout(() => {
+              if (sequence === raceSequence && gamePhase === 'racing') bannerEl.style.display = 'none';
+            }, 550);
+          }
+        }, 800);
+      }
+
+      startRaceBtn.addEventListener('click', startRaceHost);
+      bannerPlayAgainBtn.addEventListener('click', startRaceHost);
+
+      addBotBtn.addEventListener('click', () => {
+        sfxClick();
+        if (!isHost || bots.length >= 6) return;
+        const botId = 'bot-' + (bots.length + 1);
+        const botNames = ['ALPHA', 'BLINK', 'COMET', 'DRIFT', 'ECHO', 'FLASH'];
+        const bot = createRacer(botId, botNames[bots.length % botNames.length], false, true, racers.size);
+        racers.set(botId, bot);
+        bots.push(botId);
+        refreshRosterUI();
+        if (mode === 'multi') {
+          broadcastHost({
+            type: 'roster',
+            roster: Array.from(racers.values()).map(r => ({
+              id: r.id, name: r.name, isBot: r.isBot, x: r.x, y: r.y
+            })),
+            peerIds: Array.from(racers.keys())
+          });
+        }
+      });
+
+      // HOST MULTIPLAYER
+      createBtn.addEventListener('click', () => {
+        ensureSfxCtx();
+        sfxClick();
+        if (typeof Peer !== 'function') {
+          setStatus('MULTIPLAYER SERVICE OFFLINE');
+          return;
+        }
+        mode = 'multi';
+        isHost = true;
+        createBtn.disabled = true;
+        joinBtn.disabled = true;
+        setStatus('CONNECTING...');
+
+        function tryCreateHost() {
+          roomCode = randomRoomCode();
+          const fullId = 'eggrace-' + roomCode;
+          peer = new Peer(fullId, {
+            config: {
+              iceServers: [
+                { urls: 'stun:stun.l.google.com:19302' },
+                { urls: 'stun:stun1.l.google.com:19302' }
+              ]
+            }
+          });
+
+          peer.on('open', (id) => {
+            myId = id;
+            racers.clear();
+            bots = [];
+            const me = createRacer(myId, myName, true, false, 0);
+            me.micOn = micEnabled;
+            racers.set(myId, me);
+            bindIncomingCalls();
+            setStatus('');
+            gamePhase = 'lobby';
+            enterRoomUI();
+          });
+
+          peer.on('error', (err) => {
+            if (err.type === 'unavailable-id') {
+              try { peer.destroy(); } catch (_) {}
+              tryCreateHost();
+            } else {
+              setStatus('ERR: ' + (err.type || 'CONNECTION'));
+              createBtn.disabled = false;
+              joinBtn.disabled = false;
+              mode = 'title';
+              isHost = false;
+              roomPanel.style.display = 'none';
+              modeCard.style.display = 'flex';
+              titleScreen.style.display = 'flex';
+              if (peer) { try { peer.destroy(); } catch (_) {} peer = null; }
+            }
+          });
+
+          peer.on('connection', (conn) => {
+            conn.on('open', () => hostConns.set(conn.peer, conn));
+
+            conn.on('data', (data) => {
+              if (!data || !data.type) return;
+
+              if (data.type === 'hello') {
+                if (gamePhase !== 'lobby') {
+                  conn.send({ type: 'busy', reason: 'started' });
+                  setTimeout(() => conn.close(), 250);
+                  return;
+                }
+                if (racers.has(conn.peer)) return;
+                if (racers.size >= 8) {
+                  conn.send({ type: 'busy', reason: 'full' });
+                  setTimeout(() => conn.close(), 250);
+                  return;
+                }
+                const r = createRacer(conn.peer, sanitizeName(data.name), false, false, racers.size);
+                racers.set(conn.peer, r);
+                refreshRosterUI();
+
+                conn.send({
+                  type: 'welcome',
+                  seed: worldSeed,
+                  phase: gamePhase,
+                  roster: Array.from(racers.values()).map(p => ({
+                    id: p.id, name: p.name, isBot: p.isBot, x: p.x, y: p.y
+                  }))
+                });
+
+                const peerIds = Array.from(racers.keys());
+                broadcastHost({
+                  type: 'roster',
+                  roster: Array.from(racers.values()).map(p => ({
+                    id: p.id, name: p.name, isBot: p.isBot, x: p.x, y: p.y
+                  })),
+                  peerIds
+                });
+                ensureVoiceMesh(peerIds);
+              } else if (data.type === 'rename') {
+                const r = racers.get(conn.peer);
+                if (r) {
+                  r.name = sanitizeName(data.name);
+                  refreshRosterUI();
+                  broadcastHost({ type: 'rename', id: conn.peer, name: r.name });
+                }
+              } else if (data.type === 'state') {
+                const r = racers.get(conn.peer);
+                const values = [data.x, data.y, data.angle, data.effort, data.phase];
+                if (r && values.every(Number.isFinite) &&
+                    data.x >= -20 && data.x <= WORLD_W + 20 &&
+                    data.y >= -20 && data.y <= WORLD_H + 20 &&
+                    Math.abs(data.angle) <= Math.PI * 4 &&
+                    data.effort >= 0 && data.effort <= 1.5 &&
+                    Math.abs(data.phase) < 1e9) {
+                  const now = performance.now();
+                  const elapsed = r.lastClientStateAt ? Math.max(0.04, (now - r.lastClientStateAt) / 1000) : 0.04;
+                  const maxStep = 140 * elapsed + 12;
+                  if (Math.hypot(data.x - r.tx, data.y - r.ty) <= maxStep) {
+                    r.tx = data.x;
+                    r.ty = data.y;
+                    r.tAngle = data.angle;
+                    r.tEffort = data.effort;
+                    r.tPhase = data.phase;
+                    r.tBoosting = data.boosting === true;
+                    r.lastClientStateAt = now;
+                  }
+                  r.micOn = data.micOn === true;
+                  r.speaking = data.speaking === true;
+                }
+              }
+            });
+
+            conn.on('close', () => {
+              hostConns.delete(conn.peer);
+              racers.delete(conn.peer);
+              cleanupVoice(conn.peer);
+              refreshRosterUI();
+              broadcastHost({
+                type: 'roster',
+                roster: Array.from(racers.values()).map(p => ({
+                  id: p.id, name: p.name, isBot: p.isBot, x: p.x, y: p.y
+                })),
+                peerIds: Array.from(racers.keys())
+              });
+            });
+          });
+        }
+
+        tryCreateHost();
+      });
+
+      // JOIN MULTIPLAYER
+      joinBtn.addEventListener('click', () => {
+        ensureSfxCtx();
+        sfxClick();
+        if (typeof Peer !== 'function') {
+          setStatus('MULTIPLAYER SERVICE OFFLINE');
+          return;
+        }
+        const code = codeInput.value.trim().toUpperCase();
+        if (code.length < 3) {
+          setStatus('INVALID CODE');
+          return;
+        }
+        mode = 'multi';
+        isHost = false;
+        roomCode = code;
+        createBtn.disabled = true;
+        joinBtn.disabled = true;
+        setStatus('JOINING ' + roomCode + '...');
+
+        peer = new Peer({
+          config: {
+            iceServers: [
+              { urls: 'stun:stun.l.google.com:19302' },
+              { urls: 'stun:stun1.l.google.com:19302' }
+            ]
+          }
+        });
+
+        peer.on('open', (id) => {
+          myId = id;
+          racers.clear();
+          bots = [];
+          bindIncomingCalls();
+          const hostId = 'eggrace-' + roomCode;
+          clientConn = peer.connect(hostId, { reliable: true });
+
+          clientConn.on('open', () => {
+            setStatus('');
+            clientConn.send({ type: 'hello', name: myName });
+            gamePhase = 'lobby';
+            enterRoomUI();
+          });
+
+          clientConn.on('data', (data) => {
+            if (!data || !data.type) return;
+
+            if (data.type === 'busy') {
+              setStatus(data.reason === 'full' ? 'ROOM FULL' : 'RACE ALREADY STARTED');
+              createBtn.disabled = false;
+              joinBtn.disabled = false;
+              roomPanel.style.display = 'none';
+              modeCard.style.display = 'flex';
+              titleScreen.style.display = 'flex';
+              mode = 'title';
+              isHost = false;
+              if (peer) { try { peer.destroy(); } catch (_) {} peer = null; }
+              clientConn = null;
+            } else if (data.type === 'welcome') {
+              generateWorld(data.seed);
+              syncRoster(data.roster);
+              ensureVoiceMesh(data.roster.map(p => p.id));
+              if (data.phase === 'racing' || data.phase === 'countdown') {
+                titleScreen.style.display = 'none';
+                hudEl.style.display = 'block';
+                gamePhase = data.phase;
+              }
+            } else if (data.type === 'roster') {
+              syncRoster(data.roster);
+              ensureVoiceMesh(data.peerIds || data.roster.map(p => p.id));
+            } else if (data.type === 'rename') {
+              const r = racers.get(data.id);
+              if (r) {
+                r.name = data.name;
+                refreshRosterUI();
+              }
+            } else if (data.type === 'start') {
+              resetCutsceneState();
+              generateWorld(data.seed);
+              syncRoster(data.spawns, true);
+              titleScreen.style.display = 'none';
+              hudEl.style.display = 'block';
+              bannerEl.style.display = 'none';
+              runCountdown();
+            } else if (data.type === 'snapshot') {
+              applySnapshot(data.players);
+            } else if (data.type === 'win') {
+              startFertilizationCutscene(data.winner);
+            }
+          });
+
+          clientConn.on('close', () => { if (mode === 'multi') setStatus('DISCONNECTED'); });
+        });
+
+        peer.on('error', (err) => {
+          setStatus(err.type === 'peer-unavailable' ? 'NOT FOUND' : 'ERR: ' + (err.type || 'CONNECTION'));
+          createBtn.disabled = false;
+          joinBtn.disabled = false;
+          mode = 'title';
+          isHost = false;
+          roomPanel.style.display = 'none';
+          modeCard.style.display = 'flex';
+          titleScreen.style.display = 'flex';
+          try { peer.destroy(); } catch (_) {}
+          peer = null;
+          clientConn = null;
+        });
+      });
+
+      function syncRoster(rosterArr, resetCoords = false) {
+        const keep = new Set();
+        rosterArr.forEach((p, idx) => {
+          keep.add(p.id);
+          let r = racers.get(p.id);
+          if (!r) {
+            r = createRacer(p.id, p.name, p.id === myId, p.isBot, idx);
+            if (p.id === myId) r.micOn = micEnabled;
+            racers.set(p.id, r);
+          } else {
+            r.name = p.name;
+          }
+          if (resetCoords) {
+            r.x = p.x;
+            r.y = p.y;
+            r.tx = p.x;
+            r.ty = p.y;
+            r.vx = 0;
+            r.vy = 0;
+            r.angle = 0;
+            r.atp = 100;
+            r.alpha = 1;
+            r.boosting = false;
+            r.boostLocked = false;
+            for (let i = 0; i < NUM_SEGMENTS; i++) {
+              r.spine[i].x = r.x - (i + 1) * SEG_LEN;
+              r.spine[i].y = r.y;
+            }
+          }
+        });
+        Array.from(racers.keys()).forEach((id) => {
+          if (!keep.has(id)) {
+            racers.delete(id);
+            cleanupVoice(id);
+          }
+        });
+        refreshRosterUI();
+      }
+
+      function applySnapshot(playersArr) {
+        for (let i = 0; i < playersArr.length; i++) {
+          const p = playersArr[i];
+          if (p.id === myId) continue;
+          const r = racers.get(p.id);
+          if (r) {
+            r.tx = p.x;
+            r.ty = p.y;
+            r.tAngle = p.angle;
+            r.tEffort = p.effort;
+            r.tPhase = p.phase;
+            r.tBoosting = !!p.boosting;
+            r.micOn = p.micOn;
+            r.speaking = p.speaking;
+          }
+        }
+      }
+
+      // ==================== FERTILIZATION CUTSCENE ====================
+      function startFertilizationCutscene(winner) {
+        if (gamePhase === 'cutscene' || gamePhase === 'finished') return;
+        gamePhase = 'cutscene';
+        sfxCutsceneHit();
+        camShake = 3.2;
+        const didWin = winner.id === myId;
+        const rewardXp = didWin ? 100 + Math.min(progress.streak, 10) * 10 : 25;
+        let newBest = false;
+        if (didWin) {
+          progress.wins++;
+          progress.streak++;
+          if (Number.isFinite(winner.timeMs) && winner.timeMs > 0 &&
+              (!progress.bestMs || winner.timeMs < progress.bestMs)) {
+            progress.bestMs = winner.timeMs;
+            newBest = true;
+          }
+          try { navigator.vibrate?.([35, 45, 75]); } catch (_) {}
+        } else {
+          progress.streak = 0;
+        }
+        progress.xp += rewardXp;
+        try { localStorage.setItem('ovumRushProgress', JSON.stringify(progress)); } catch (_) {}
+        updateProgressUI();
+
+        document.body.classList.add('cutscene');
+        hudEl.classList.add('cutscene-hide');
+        bannerEl.style.display = 'none';
+
+        const winRacer = racers.get(winner.id);
+        const entryAngle = winRacer
+          ? Math.atan2(eggCell.y - winRacer.y, eggCell.x - winRacer.x)
+          : 0;
+
+        cutscene = {
+          time: 0,
+          winner,
+          entryAngle,
+          rewardXp,
+          didWin,
+          newBest,
+          fused: false,
+          ringTriggered: false,
+          bannerShown: false
+        };
+
+        // Entry impact spark
+        const hitX = eggCell.x - Math.cos(entryAngle) * eggCell.r;
+        const hitY = eggCell.y - Math.sin(entryAngle) * eggCell.r;
+        for (let i = 0; i < 18; i++) {
+          const a = entryAngle + Math.PI + (Math.random() - 0.5) * 1.8;
+          const sp = 20 + Math.random() * 55;
+          particles.push({
+            x: hitX,
+            y: hitY,
+            vx: Math.cos(a) * sp,
+            vy: Math.sin(a) * sp,
+            life: 0.55 + Math.random() * 0.4
+          });
+        }
+        shockwaves.push({ x: hitX, y: hitY, r: 2, maxR: 32, alpha: 1 });
+      }
+
+      function stepCutscene(dt) {
+        cutscene.time += dt;
+        const t = cutscene.time;
+
+        // Smooth camera zoom onto the Egg Cell
+        const targetZoom = t < 2.2 ? 1.85 : 1.55;
+        camZoom += (targetZoom - camZoom) * (1 - Math.exp(-3.5 * dt));
+
+        // Animate winning sperm burrowing into the egg core & absorbing
+        const winRacer = racers.get(cutscene.winner.id);
+        if (winRacer) {
+          const ang = cutscene.entryAngle;
+          if (t < 1.15) {
+            // Burrow from membrane toward nucleus
+            const prog = Math.min(1, t / 1.15);
+            const distFromCenter = eggCell.r * (1.0 - prog * 0.85);
+            winRacer.x = eggCell.x - Math.cos(ang) * distFromCenter;
+            winRacer.y = eggCell.y - Math.sin(ang) * distFromCenter;
+            winRacer.angle = ang;
+            winRacer.effort = 1.1 - prog * 0.7;
+            winRacer.phase += (24 - prog * 14) * dt;
+            updateSpine(winRacer, dt);
+          } else {
+            // Dissolve/absorb smoothly inside the egg
+            winRacer.alpha = Math.max(0, 1 - (t - 1.15) / 0.55);
+            winRacer.x += (eggCell.x - winRacer.x) * 4 * dt;
+            winRacer.y += (eggCell.y - winRacer.y) * 4 * dt;
+            updateSpine(winRacer, dt);
+          }
+        }
+
+        // Cortical membrane shockwave at t = 0.7s
+        if (t >= 0.7 && !cutscene.ringTriggered) {
+          cutscene.ringTriggered = true;
+          sfxCutsceneFuse();
+          camShake = 2.6;
+          shockwaves.push({ x: eggCell.x, y: eggCell.y, r: eggCell.r, maxR: 72, alpha: 1 });
+        }
+
+        // Nuclear fusion burst at t = 1.45s
+        if (t >= 1.45 && !cutscene.fused) {
+          cutscene.fused = true;
+          sfxWin();
+          camShake = 4.2;
+          shockwaves.push({ x: eggCell.x, y: eggCell.y, r: 4, maxR: 95, alpha: 1 });
+          for (let i = 0; i < 55; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const sp = 25 + Math.random() * 105;
+            particles.push({
+              x: eggCell.x,
+              y: eggCell.y,
+              vx: Math.cos(a) * sp,
+              vy: Math.sin(a) * sp,
+              life: 0.9 + Math.random() * 0.8
+            });
+          }
+        }
+
+        // Show clean Victory Banner docked below the glowing zygote at t = 2.25s
+        if (t >= 2.25 && !cutscene.bannerShown) {
+          cutscene.bannerShown = true;
+          gamePhase = 'finished';
+          bannerEl.classList.add('bottom-dock');
+          bannerEl.style.display = 'block';
+          bannerTitle.textContent = cutscene.didWin ? 'YOU WIN!' : cutscene.winner.name.toUpperCase() + ' WINS!';
+          const raceTime = Number.isFinite(cutscene.winner.timeMs) ? `${(cutscene.winner.timeMs / 1000).toFixed(2)}S` : '';
+          const bestLabel = cutscene.newBest ? ' · NEW BEST!' : '';
+          const streakLabel = cutscene.didWin && progress.streak > 1 ? ` · ${progress.streak} WIN STREAK` : '';
+          bannerSub.textContent = `${raceTime} · +${cutscene.rewardXp} XP${bestLabel}${streakLabel}`;
+          bannerPlayAgainBtn.style.display = isHost ? 'inline-flex' : 'none';
+          bannerMenuBtn.style.display = 'inline-flex';
+        }
+      }
+
+      // Network Sync Loop (25 Hz)
+      setInterval(() => {
+        pollMicLevel();
+        if (roomPanel.style.display === 'flex') refreshRosterUI();
+        if (mode !== 'multi') return;
+
+        const me = racers.get(myId);
+        if (!me) return;
+
+        if (isHost) {
+          const playersPayload = [];
+          racers.forEach((r) => {
+            playersPayload.push({
+              id: r.id,
+              x: Math.round(r.x * 10) / 10,
+              y: Math.round(r.y * 10) / 10,
+              angle: Math.round(r.angle * 1000) / 1000,
+              effort: Math.round(r.effort * 100) / 100,
+              phase: Math.round(r.phase * 100) / 100,
+              boosting: r.boosting,
+              micOn: r.micOn,
+              speaking: r.speaking
+            });
+          });
+          broadcastHost({ type: 'snapshot', players: playersPayload });
+        } else if (clientConn && clientConn.open) {
+          clientConn.send({
+            type: 'state',
+            x: Math.round(me.x * 10) / 10,
+            y: Math.round(me.y * 10) / 10,
+            angle: Math.round(me.angle * 1000) / 1000,
+            effort: Math.round(me.effort * 100) / 100,
+            phase: Math.round(me.phase * 100) / 100,
+            boosting: me.boosting,
+            micOn: me.micOn,
+            speaking: me.speaking
+          });
+        }
+      }, 40);
+
+      // ==================== RENDERING ====================
+      function plotDisk(cx, cy, radius) {
+        const px = Math.round(cx);
+        const py = Math.round(cy);
+        if (radius <= 0.6) {
+          ctx.fillRect(px, py, 1, 1);
+          return;
+        }
+        const rCeil = Math.ceil(radius);
+        const r2 = radius * radius;
+        for (let dy = -rCeil; dy <= rCeil; dy++) {
+          for (let dx = -rCeil; dx <= rCeil; dx++) {
+            if (dx * dx + dy * dy <= r2) ctx.fillRect(px + dx, py + dy, 1, 1);
+          }
+        }
+      }
+
+      // Smooth rounded quadratic wall curve helper (zero spikes!)
+      function traceSmoothWall(pts, minIdx, maxIdx, camX, camY, yShift = 0) {
+        ctx.moveTo(pts[minIdx].x - camX, pts[minIdx].y - camY + yShift);
+        for (let i = minIdx; i < maxIdx; i++) {
+          const xc = ((pts[i].x + pts[i + 1].x) * 0.5) - camX;
+          const yc = ((pts[i].y + pts[i + 1].y) * 0.5) - camY + yShift;
+          ctx.quadraticCurveTo(pts[i].x - camX, pts[i].y - camY + yShift, xc, yc);
+        }
+        ctx.lineTo(pts[maxIdx].x - camX, pts[maxIdx].y - camY + yShift);
+      }
+
+      function drawMucosalCanal(camX, camY, time) {
+        const minIdx = Math.max(0, Math.floor(camX / CANAL_STEP) - 3);
+        const maxIdx = Math.min(topWall.length - 1, Math.ceil((camX + vw) / CANAL_STEP) + 3);
+
+        // Soft rounded top mucosal wall
+        ctx.fillStyle = '#180c12';
+        ctx.beginPath();
+        ctx.moveTo(topWall[minIdx].x - camX, -40);
+        traceSmoothWall(topWall, minIdx, maxIdx, camX, camY, 0);
+        ctx.lineTo(topWall[maxIdx].x - camX, -40);
+        ctx.closePath();
+        ctx.fill();
+
+        // Soft rounded bottom mucosal wall
+        ctx.beginPath();
+        ctx.moveTo(botWall[minIdx].x - camX, vh + 40);
+        traceSmoothWall(botWall, minIdx, maxIdx, camX, camY, 0);
+        ctx.lineTo(botWall[maxIdx].x - camX, vh + 40);
+        ctx.closePath();
+        ctx.fill();
+
+        // Smooth layered cushion contours inside the soft tissue (no sharp spikes!)
+        const layers = [
+          { shift: -18, color: '#24111a', width: 3 },
+          { shift: -8,  color: '#2e1622', width: 2 },
+          { shift: 0,   color: '#3a1c2b', width: 1.5 }
+        ];
+        layers.forEach((l) => {
+          ctx.strokeStyle = l.color;
+          ctx.lineWidth = l.width;
+          ctx.beginPath();
+          traceSmoothWall(topWall, minIdx, maxIdx, camX, camY, l.shift);
+          ctx.stroke();
+
+          ctx.beginPath();
+          traceSmoothWall(botWall, minIdx, maxIdx, camX, camY, -l.shift);
+          ctx.stroke();
+        });
+
+        // Soft rounded internal mucosal cushion folds
+        for (let f = 0; f < tissueFolds.length; f++) {
+          const lobes = tissueFolds[f];
+          const fx = lobes[0].x - camX;
+          const fy = lobes[0].y - camY;
+          if (fx < -140 || fx > vw + 140 || fy < -140 || fy > vh + 140) continue;
+
+          ctx.fillStyle = '#3a1c2b';
+          for (let k = 0; k < lobes.length; k++) {
+            const l = lobes[k];
+            ctx.beginPath();
+            ctx.arc(Math.round(l.x - camX), Math.round(l.y - camY), Math.round(l.r + 1), 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.fillStyle = '#25121b';
+          for (let k = 0; k < lobes.length; k++) {
+            const l = lobes[k];
+            ctx.beginPath();
+            ctx.arc(Math.round(l.x - camX), Math.round(l.y - camY), Math.round(l.r - 1), 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.fillStyle = '#180c12';
+          for (let k = 0; k < lobes.length; k++) {
+            const l = lobes[k];
+            ctx.beginPath();
+            ctx.arc(Math.round(l.x - camX), Math.round(l.y - camY), Math.max(2, Math.round(l.r - 5)), 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // Unlit suspended fluid motes
+        ctx.fillStyle = '#3d222f';
+        for (let i = 0; i < fluidMotes.length; i++) {
+          const m = fluidMotes[i];
+          const mx = m.x + Math.sin(time + m.phase) * 2 - camX;
+          const my = m.y + Math.cos(time * 0.8 + m.phase) * 2 - camY;
+          if (mx >= -10 && mx < vw + 10 && my >= -10 && my < vh + 10) {
+            ctx.fillRect(Math.round(mx), Math.round(my), 1, 1);
+          }
+        }
+      }
+
+      function drawSpermPixels(racer, camX, camY) {
+        if (racer.alpha <= 0.02) return;
+        const sx = racer.x - camX;
+        const sy = racer.y - camY;
+        if (sx < -60 || sx > vw + 60 || sy < -60 || sy > vh + 60) return;
+
+        ctx.save();
+        ctx.globalAlpha = racer.alpha;
+        ctx.fillStyle = '#ffffff';
+
+        const cosA = Math.cos(-racer.visualAngle);
+        const sinA = Math.sin(-racer.visualAngle);
+        const recoil = Math.sin(-racer.phase + 0.45) * 0.35;
+        const headX = sx - Math.sin(racer.visualAngle) * recoil;
+        const headY = sy + Math.cos(racer.visualAngle) * recoil;
+
+        const halfLen = 4.1;
+        const halfWidth = 2.6;
+        const minX = Math.floor(headX - 6);
+        const maxX = Math.ceil(headX + 6);
+        const minY = Math.floor(headY - 6);
+        const maxY = Math.ceil(headY + 6);
+
+        for (let py = minY; py <= maxY; py++) {
+          for (let px = minX; px <= maxX; px++) {
+            const dx = px - headX;
+            const dy = py - headY;
+            const lx = dx * cosA - dy * sinA;
+            const ly = dx * sinA + dy * cosA;
+            const nx = lx / halfLen;
+            if (nx < -1 || nx > 1) continue;
+            const widthProfile = halfWidth * (1.0 - 0.16 * nx);
+            const ny = ly / widthProfile;
+            if (nx * nx + ny * ny <= 1.0) ctx.fillRect(px, py, 1, 1);
+          }
+        }
+
+        const waveAmpMax = 2.6 + racer.effort * 2.2;
+        const pts = [{ x: racer.anchorX - camX, y: racer.anchorY - camY }];
+
+        for (let i = 0; i < NUM_SEGMENTS; i++) {
+          const curr = racer.spine[i];
+          const prev = i === 0 ? { x: racer.anchorX, y: racer.anchorY } : racer.spine[i - 1];
+          let tx = curr.x - prev.x;
+          let ty = curr.y - prev.y;
+          const tLen = Math.hypot(tx, ty) || 1;
+          tx /= tLen;
+          ty /= tLen;
+
+          const u = (i + 1) / NUM_SEGMENTS;
+          const envelope = Math.pow(u, 1.18);
+          const wave = Math.sin(u * 9.2 - racer.phase) * waveAmpMax * envelope;
+
+          pts.push({
+            x: curr.x - camX + (-ty) * wave,
+            y: curr.y - camY + tx * wave
+          });
+        }
+
+        for (let i = 0; i < pts.length - 1; i++) {
+          const p0 = pts[i];
+          const p1 = pts[i + 1];
+          const segDist = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+          const steps = Math.max(2, Math.ceil(segDist * 3));
+
+          for (let s = 0; s <= steps; s++) {
+            const f = s / steps;
+            const u = (i + f) / (pts.length - 1);
+            const x = p0.x + (p1.x - p0.x) * f;
+            const y = p0.y + (p1.y - p0.y) * f;
+            let radius = 0.5;
+            if (u < 0.18) radius = 1.05 - (u / 0.18) * 0.55;
+            plotDisk(x, y, radius);
+          }
+        }
+        ctx.restore();
+      }
+
+      function drawEggCell(camX, camY, time) {
+        const ex = eggCell.x - camX;
+        const ey = eggCell.y - camY;
+        if (ex < -150 || ex > vw + 150 || ey < -150 || ey > vh + 150) return;
+
+        const isCut = gamePhase === 'cutscene' || gamePhase === 'finished';
+        const beatSpeed = cutscene.fused ? 6.0 : 2.8;
+        const pulse = Math.sin(time * beatSpeed) * (cutscene.fused ? 2.0 : 1.2);
+        const outerR = eggCell.r + pulse;
+
+        // Zona pellucida ring (brightens into gold-white seal during fertilization!)
+        ctx.fillStyle = cutscene.ringTriggered ? 'rgba(255, 230, 128, 0.85)' : 'rgba(255, 248, 225, 0.45)';
+        const steps = 48;
+        for (let i = 0; i < steps; i++) {
+          const a = (i / steps) * Math.PI * 2 + time * 0.35;
+          const wobble = Math.sin(a * 6 + time * 2) * 0.8;
+          const rx = ex + Math.cos(a) * (outerR + 3 + wobble);
+          const ry = ey + Math.sin(a) * (outerR + 3 + wobble);
+          ctx.fillRect(Math.round(rx), Math.round(ry), 1, 1);
+        }
+
+        ctx.fillStyle = cutscene.fused ? '#fff4cc' : '#fff9e6';
+        plotDisk(ex, ey, outerR - 1);
+
+        // Inner nucleus animation during cutscene fusion
+        ctx.fillStyle = '#ffffff';
+        if (isCut && !cutscene.fused) {
+          const prog = Math.min(1, Math.max(0, (cutscene.time - 0.5) / 0.95));
+          const sep = 5.5 * (1 - prog);
+          const spin = prog * 4.5 + cutscene.entryAngle;
+          plotDisk(ex + Math.cos(spin) * sep, ey + Math.sin(spin) * sep, 5.2);
+          plotDisk(ex - Math.cos(spin) * sep, ey - Math.sin(spin) * sep, 3.2);
+        } else {
+          const nucR = cutscene.fused ? 8.2 + pulse * 0.5 : 6.2 + pulse * 0.3;
+          plotDisk(ex + Math.cos(time * 1.1) * 1.5, ey + Math.sin(time * 1.1) * 1.5, nucR);
+        }
+      }
+
+      function renderFrame(time, activeList) {
+        const me = racers.get(myId);
+        let focusX = startPos.x + 80;
+        let focusY = startPos.y;
+        if (gamePhase === 'cutscene' || gamePhase === 'finished') {
+          focusX = eggCell.x;
+          focusY = eggCell.y;
+        } else if (me) {
+          focusX = me.x + me.vx * 0.16;
+          focusY = me.y + me.vy * 0.16;
+        } else if (gamePhase === 'title') {
+          focusX = demoRacers[0].x + 30;
+          focusY = demoRacers[0].y;
+        }
+
+        const targetCamX = Math.max(-40, Math.min(WORLD_W - vw + 40, focusX - vw * 0.5));
+        const targetCamY = Math.max(-40, Math.min(WORLD_H - vh + 40, focusY - vh * 0.5));
+        const camLerp = (gamePhase === 'cutscene' || gamePhase === 'finished') ? 0.1 : 0.16;
+        cam.x += (targetCamX - cam.x) * camLerp;
+        cam.y += (targetCamY - cam.y) * camLerp;
+
+        const shakeX = camShake > 0.05 ? (Math.random() - 0.5) * camShake * 2 : 0;
+        const shakeY = camShake > 0.05 ? (Math.random() - 0.5) * camShake * 2 : 0;
+        const camX = cam.x + shakeX;
+        const camY = cam.y + shakeY;
+
+        // 1. Pitch black base
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, vw, vh);
+
+        // Apply world zoom (1.0 normally, zoomed in during fertilization cutscene)
+        ctx.save();
+        ctx.translate(vw * 0.5, vh * 0.5);
+        ctx.scale(camZoom, camZoom);
+        ctx.translate(-vw * 0.5, -vh * 0.5);
+
+        // 2. Unlit smooth mucosal canal
+        drawMucosalCanal(camX, camY, time);
+        ctx.restore();
+
+        // 3. Darkness mask (with matching zoom transform!)
+        lightCtx.setTransform(1, 0, 0, 1, 0, 0);
+        lightCtx.globalCompositeOperation = 'source-over';
+        lightCtx.fillStyle = '#000000';
+        lightCtx.fillRect(0, 0, vw, vh);
+
+        lightCtx.save();
+        lightCtx.translate(vw * 0.5, vh * 0.5);
+        lightCtx.scale(camZoom, camZoom);
+        lightCtx.translate(-vw * 0.5, -vh * 0.5);
+        lightCtx.globalCompositeOperation = 'destination-out';
+
+        const ex = eggCell.x - camX;
+        const ey = eggCell.y - camY;
+        const eggLightR = (cutscene.fused ? 155 : 112) + Math.sin(time * 2.8) * 10;
+        const eg = lightCtx.createRadialGradient(ex, ey, 6, ex, ey, eggLightR);
+        eg.addColorStop(0, 'rgba(0,0,0,1)');
+        eg.addColorStop(0.55, 'rgba(0,0,0,0.6)');
+        eg.addColorStop(1, 'rgba(0,0,0,0)');
+        lightCtx.fillStyle = eg;
+        lightCtx.beginPath();
+        lightCtx.arc(ex, ey, eggLightR, 0, Math.PI * 2);
+        lightCtx.fill();
+
+        for (let i = 0; i < activeList.length; i++) {
+          const r = activeList[i];
+          if (r.alpha <= 0.05) continue;
+          const rx = r.x - camX;
+          const ry = r.y - camY;
+          const bodyLightR = r.boosting ? 58 : 50;
+          const rg = lightCtx.createRadialGradient(rx, ry, 3, rx, ry, bodyLightR);
+          rg.addColorStop(0, `rgba(0,0,0,${r.alpha})`);
+          rg.addColorStop(0.5, `rgba(0,0,0,${0.5 * r.alpha})`);
+          rg.addColorStop(1, 'rgba(0,0,0,0)');
+          lightCtx.fillStyle = rg;
+          lightCtx.beginPath();
+          lightCtx.arc(rx, ry, bodyLightR, 0, Math.PI * 2);
+          lightCtx.fill();
+        }
+        lightCtx.restore();
+
+        ctx.drawImage(lightCanvas, 0, 0);
+
+        // 4. Glow aura + Entities inside zoomed world transform
+        ctx.save();
+        ctx.translate(vw * 0.5, vh * 0.5);
+        ctx.scale(camZoom, camZoom);
+        ctx.translate(-vw * 0.5, -vh * 0.5);
+
+        ctx.globalCompositeOperation = 'lighter';
+        const eggAuraR = (cutscene.fused ? 105 : 68) + Math.sin(time * 2.8) * 6;
+        const ag = ctx.createRadialGradient(ex, ey, 4, ex, ey, eggAuraR);
+        ag.addColorStop(0, cutscene.fused ? 'rgba(255, 240, 170, 0.85)' : 'rgba(255, 250, 225, 0.55)');
+        ag.addColorStop(0.45, 'rgba(255, 240, 200, 0.18)');
+        ag.addColorStop(1, 'rgba(255, 240, 200, 0)');
+        ctx.fillStyle = ag;
+        ctx.beginPath();
+        ctx.arc(ex, ey, eggAuraR, 0, Math.PI * 2);
+        ctx.fill();
+
+        for (let i = 0; i < activeList.length; i++) {
+          const r = activeList[i];
+          if (r.alpha <= 0.05) continue;
+          const rx = r.x - camX;
+          const ry = r.y - camY;
+          const auraR = r.boosting ? 32 : 24;
+          const sg = ctx.createRadialGradient(rx, ry, 1, rx, ry, auraR);
+          sg.addColorStop(0, `rgba(255, 255, 255, ${(r.boosting ? 0.52 : 0.34) * r.alpha})`);
+          sg.addColorStop(0.5, `rgba(255, 255, 255, ${0.08 * r.alpha})`);
+          sg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          ctx.fillStyle = sg;
+          ctx.beginPath();
+          ctx.arc(rx, ry, auraR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.globalCompositeOperation = 'source-over';
+
+        // Crisp pixel shockwave rings (cutscene!)
+        for (let i = 0; i < shockwaves.length; i++) {
+          const s = shockwaves[i];
+          ctx.strokeStyle = `rgba(255, 245, 200, ${s.alpha})`;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(Math.round(s.x - camX), Math.round(s.y - camY), Math.round(s.r), 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        drawEggCell(camX, camY, time);
+
+        ctx.fillStyle = '#ffffff';
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          ctx.fillRect(Math.round(p.x - camX), Math.round(p.y - camY), 1, 1);
+        }
+
+        for (let i = 0; i < activeList.length; i++) {
+          drawSpermPixels(activeList[i], camX, camY);
+        }
+        ctx.restore();
+
+        // 5. Crisp player names (hidden during cutscene for clean cinema look)
+        lctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        if (gamePhase !== 'title' && gamePhase !== 'cutscene' && gamePhase !== 'finished') {
+          lctx.font = window.innerWidth < 600
+            ? '8px "Press Start 2P", monospace'
+            : '9px "Press Start 2P", monospace';
+          lctx.textAlign = 'center';
+
+          for (let i = 0; i < activeList.length; i++) {
+            const r = activeList[i];
+            const sx = (r.x - camX) * PIXEL_SIZE;
+            const sy = (r.y - camY) * PIXEL_SIZE;
+            if (sx < -80 || sx > window.innerWidth + 80 || sy < -80 || sy > window.innerHeight + 80) continue;
+
+            lctx.fillStyle = r.speaking ? '#7dffb3' : 'rgba(255, 255, 255, 0.9)';
+            const tag = r.speaking ? `* ${r.name}` : r.name;
+            lctx.fillText(tag, Math.round(sx), Math.round(sy - 18));
+          }
+        }
+      }
+
+      // ==================== HUD UPDATES & MAIN LOOP ====================
+      function updateInGameHud(now) {
+        const me = racers.get(myId);
+        if (!me) return;
+
+        atpFill.style.width = `${Math.round(me.atp)}%`;
+        atpFill.classList.toggle('boosting', me.boosting);
+        atpFill.classList.toggle('low', me.boostLocked && !me.boosting);
+        draftTag.style.display = me.slipstream ? 'inline' : 'none';
+
+        const myDist = Math.hypot(eggCell.x - me.x, eggCell.y - me.y);
+        let rank = 1;
+        racers.forEach((r) => {
+          if (r.id === me.id) return;
+          if (Math.hypot(eggCell.x - r.x, eggCell.y - r.y) < myDist) rank++;
+        });
+        const suffix = rank === 1 ? 'ST' : rank === 2 ? 'ND' : rank === 3 ? 'RD' : 'TH';
+        hudRank.textContent = `${rank}${suffix}/${racers.size}`;
+
+        // Pulse proximity egg icon faster as you get closer
+        const proxScale = myDist < 420
+          ? 1 + Math.max(0, Math.sin(now * 0.014)) * (0.45 * (1 - myDist / 420))
+          : 1;
+        proxEgg.style.transform = `scale(${proxScale.toFixed(2)})`;
+
+        if (gamePhase === 'racing') {
+          hudTimer.textContent = ((now - raceStartMs) / 1000).toFixed(1) + 'S';
+          if (myDist < 340 && now >= nextHeartbeatAt) {
+            const interval = Math.max(360, (myDist / 340) * 1100);
+            nextHeartbeatAt = now + interval;
+            sfxHeartbeat();
+          }
+        } else if (gamePhase === 'countdown') {
+          hudTimer.textContent = 'GO!';
+        }
+      }
+
+      let lastTime = performance.now();
+
+      function loop(now) {
+        const dt = Math.min((now - lastTime) / 1000, 0.05);
+        lastTime = now;
+
+        camShake = Math.max(0, camShake - dt * 8.0);
+        renderMiniAvatars(now / 1000);
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vx *= Math.exp(-2.8 * dt);
+          p.vy *= Math.exp(-2.8 * dt);
+          p.life -= dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+
+        for (let i = shockwaves.length - 1; i >= 0; i--) {
+          const s = shockwaves[i];
+          s.r += 72 * dt;
+          s.alpha -= 1.25 * dt;
+          if (s.alpha <= 0 || s.r >= s.maxR) shockwaves.splice(i, 1);
+        }
+
+        let activeList;
+
+        if (gamePhase === 'title') {
+          for (let i = 0; i < demoRacers.length; i++) {
+            const d = demoRacers[i];
+            if (d.x > WORLD_W - 180) d.x = 120;
+            stepBotTarget(d, dt);
+            stepRacerPhysics(d, d.botTarget.x, d.botTarget.y, false, dt, true);
+          }
+          activeList = demoRacers;
+        } else if (gamePhase === 'cutscene' || gamePhase === 'finished') {
+          if (gamePhase === 'cutscene') stepCutscene(dt);
+          // Slow ambient motion for remaining sperms
+          racers.forEach((r) => {
+            if (cutscene.winner && r.id === cutscene.winner.id) return;
+            r.phase += 6 * dt;
+            updateSpine(r, dt);
+          });
+          activeList = Array.from(racers.values());
+        } else {
+          const canMove = gamePhase === 'racing';
+          const me = racers.get(myId);
+          const wantsBoost = keyBoost || mouseBoost || padBoost;
+
+          if (me) {
+            const worldTargetX = cam.x + pointer.screenX / PIXEL_SIZE;
+            const worldTargetY = cam.y + pointer.screenY / PIXEL_SIZE;
+            stepRacerPhysics(me, worldTargetX, worldTargetY, wantsBoost, dt, canMove);
+          }
+
+          racers.forEach((r) => {
+            if (r.id === myId) return;
+            if (r.isBot && isHost) {
+              const botBoost = canMove ? stepBotTarget(r, dt) : false;
+              stepRacerPhysics(r, r.botTarget.x, r.botTarget.y, botBoost, dt, canMove);
+            } else {
+              const blend = 1 - Math.exp(-18.0 * dt);
+              r.x += (r.tx - r.x) * blend;
+              r.y += (r.ty - r.y) * blend;
+              r.angle = wrapAngle(r.angle + wrapAngle(r.tAngle - r.angle) * blend);
+              r.effort += (r.tEffort - r.effort) * blend;
+              r.boosting = r.tBoosting;
+              const beatFreq = 11.5 + r.effort * 14.5 + (r.boosting ? 8.5 : 0);
+              r.phase += beatFreq * dt;
+              updateSpine(r, dt);
+            }
+          });
+
+          if (isHost && gamePhase === 'racing') {
+            let foundWinner = null;
+            racers.forEach((r) => {
+              if (foundWinner) return;
+              if (Math.hypot(r.x - eggCell.x, r.y - eggCell.y) <= eggCell.r + 4.5) {
+                foundWinner = { id: r.id, name: r.name, timeMs: Math.round(now - raceStartMs) };
+              }
+            });
+            if (foundWinner) {
+              if (mode === 'multi') broadcastHost({ type: 'win', winner: foundWinner });
+              startFertilizationCutscene(foundWinner);
+            }
+          }
+
+          if (hudEl.style.display === 'block') updateInGameHud(now);
+          activeList = Array.from(racers.values());
+        }
+
+        renderFrame(now / 1000, activeList);
+        requestAnimationFrame(loop);
+      }
+
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
