@@ -64,9 +64,15 @@
       justify-content: flex-end;
       padding: 24px 20px max(48px, 12dvh);
       background: transparent;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+    .loading-screen.is-started {
       opacity: 1;
       visibility: visible;
-      transition: opacity 0.45s ease, visibility 0.45s ease;
+      pointer-events: auto;
     }
     .loading-screen.is-done {
       opacity: 0;
@@ -1817,7 +1823,7 @@
       const MAX_RACERS = 12;
       const racers = new Map();
       let bots = [];
-      let gamePhase = 'loading'; // 'loading' | 'title' | 'lobby' | 'countdown' | 'racing' | 'cutscene' | 'finished'
+      let gamePhase = 'intro'; // 'intro' | 'loading' | 'title' | 'lobby' | 'countdown' | 'racing' | 'cutscene' | 'finished'
       let countdownVal = 3;
       let raceStartMs = 0;
       let particles = [];
@@ -3693,7 +3699,7 @@
       const loadingScreen = document.getElementById('loadingScreen');
       const loadingFill = document.getElementById('loadingFill');
       const loadingPercent = document.getElementById('loadingPercent');
-      const loadingStartedAt = performance.now();
+      let loadingStartedAt = null;
       let loadingPercentValue = 0;
       let loadingReady = false;
       let loadingFinishStartedAt = null;
@@ -3718,6 +3724,11 @@
 
         camShake = Math.max(0, camShake - dt * 8.0);
         renderMiniAvatars(now / 1000);
+
+        if (gamePhase === 'intro') {
+          requestAnimationFrame(loop);
+          return;
+        }
 
         if (gamePhase === 'loading') {
           const elapsed = now - loadingStartedAt;
@@ -3748,28 +3759,24 @@
             loadingScreen.classList.add('is-done');
             setTimeout(() => loadingScreen.remove(), 480);
             setTimeout(() => {
-              titleFX.start();
-              setTimeout(() => {
-                titleScreen.classList.add('menu-reveal-closed');
-                titleScreen.classList.remove('is-loading');
-                requestAnimationFrame(() => requestAnimationFrame(() => {
-                  titleScreen.classList.add('menu-reveal-open');
-                }));
+              titleScreen.classList.add('menu-reveal-closed');
+              titleScreen.classList.remove('is-loading');
+              requestAnimationFrame(() => requestAnimationFrame(() => {
+                titleScreen.classList.add('menu-reveal-open');
+              }));
 
-                let revealFinished = false;
-                const finishReveal = () => {
-                  if (revealFinished) return;
-                  revealFinished = true;
-                  titleScreen.removeEventListener('transitionend', onRevealTransition);
-                  titleScreen.classList.remove('menu-reveal-closed', 'menu-reveal-open');
-                  titleFX.stop();
-                };
-                const onRevealTransition = (event) => {
-                  if (event.propertyName === 'clip-path') finishReveal();
-                };
-                titleScreen.addEventListener('transitionend', onRevealTransition);
-                setTimeout(finishReveal, 1150);
-              }, 900);
+              let revealFinished = false;
+              const finishReveal = () => {
+                if (revealFinished) return;
+                revealFinished = true;
+                titleScreen.removeEventListener('transitionend', onRevealTransition);
+                titleScreen.classList.remove('menu-reveal-closed', 'menu-reveal-open');
+              };
+              const onRevealTransition = (event) => {
+                if (event.propertyName === 'clip-path') finishReveal();
+              };
+              titleScreen.addEventListener('transitionend', onRevealTransition);
+              setTimeout(finishReveal, 1150);
             }, 300);
           }
           requestAnimationFrame(loop);
@@ -3876,6 +3883,14 @@
       }
 
       requestAnimationFrame(loop);
+      titleFX.start();
+      setTimeout(() => {
+        if (gamePhase !== 'intro') return;
+        titleFX.stop();
+        gamePhase = 'loading';
+        loadingStartedAt = performance.now();
+        loadingScreen.classList.add('is-started');
+      }, 2600);
 
     })();
   </script>
