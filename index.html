@@ -1908,7 +1908,7 @@
       const racers = new Map();
       let bots = [];
       let gamePhase = 'intro'; // 'intro' | 'loading' | 'title' | 'lobby' | 'countdown' | 'racing' | 'cutscene' | 'finished'
-      let countdownVal = 3;
+      let startFlash = null;
       let raceStartMs = 0;
       let particles = [];
       let shockwaves = [];
@@ -2476,7 +2476,8 @@
       function leaveToTitle() {
         sfxClick();
         raceSequence++;
-        if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+        startFlash = null;
+        bannerTitle.style.color = '';
         keyBoost = mouseBoost = padBoost = false;
         wasBoosting = false;
         if (tapBoostTimeout) { clearTimeout(tapBoostTimeout); tapBoostTimeout = null; }
@@ -2750,42 +2751,28 @@
         runCountdown();
       }
 
-      let countdownTimer = null;
       function runCountdown() {
-        if (countdownTimer) clearInterval(countdownTimer);
         const sequence = ++raceSequence;
         gamePhase = 'countdown';
-        countdownVal = 3;
-        bannerEl.style.display = 'block';
+        startFlash = {
+          sequence,
+          elapsed: 0,
+          pulsePlayed: false,
+          flashPlayed: false,
+          goShown: false,
+          pixels: Array.from({ length: 34 }, (_, i) => ({
+            angle: (i / 34) * Math.PI * 2 + (Math.random() - 0.5) * 0.18,
+            speed: 42 + Math.random() * 105,
+            size: Math.random() < 0.72 ? 1 : 2
+          }))
+        };
+        bannerEl.style.display = 'none';
         bannerEl.classList.remove('bottom-dock');
-        bannerTitle.textContent = '3';
+        bannerTitle.style.color = '';
         bannerSub.textContent = '';
         bannerPlayAgainBtn.style.display = 'none';
         bannerMenuBtn.style.display = 'none';
-        sfxCountdown(false);
-
-        countdownTimer = setInterval(() => {
-          if (sequence !== raceSequence) {
-            clearInterval(countdownTimer);
-            countdownTimer = null;
-            return;
-          }
-          countdownVal--;
-          if (countdownVal > 0) {
-            bannerTitle.textContent = String(countdownVal);
-            sfxCountdown(false);
-          } else {
-            clearInterval(countdownTimer);
-            countdownTimer = null;
-            gamePhase = 'racing';
-            raceStartMs = performance.now();
-            bannerTitle.textContent = 'SWIM!';
-            sfxCountdown(true);
-            setTimeout(() => {
-              if (sequence === raceSequence && gamePhase === 'racing') bannerEl.style.display = 'none';
-            }, 550);
-          }
-        }, 800);
+        camShake = 0;
       }
 
       startRaceBtn.addEventListener('click', startRaceHost);
@@ -3823,7 +3810,7 @@
 
         // 5. Crisp player names (hidden during cutscene for clean cinema look)
         lctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-        if (gamePhase !== 'title' && gamePhase !== 'cutscene' && gamePhase !== 'finished') {
+        if (gamePhase !== 'title' && gamePhase !== 'countdown' && gamePhase !== 'cutscene' && gamePhase !== 'finished') {
           lctx.font = window.innerWidth < 600
             ? '8px "Press Start 2P", monospace'
             : '9px "Press Start 2P", monospace';
@@ -3839,6 +3826,35 @@
             const tag = r.speaking ? `* ${r.name}` : r.name;
             lctx.fillText(tag, Math.round(sx), Math.round(sy - 18));
           }
+        }
+
+        if (startFlash) {
+          const t = startFlash.elapsed;
+          let flashAlpha = 0;
+          if (t >= 0.22 && t < 0.34) flashAlpha = 0.18 * Math.sin(((t - 0.22) / 0.12) * Math.PI);
+          else if (t >= 0.40 && t < 0.55) flashAlpha = 0.32 * Math.sin(((t - 0.40) / 0.15) * Math.PI);
+          else if (t >= 0.55 && t < 0.80) flashAlpha = 1;
+          else if (t >= 0.80 && t < 1.04) flashAlpha = Math.max(0, 1 - (t - 0.80) / 0.24);
+
+          ctx.save();
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          if (flashAlpha > 0) {
+            ctx.globalAlpha = flashAlpha;
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, vw, vh);
+          }
+          const burstTime = Math.max(0, t - 0.55);
+          if (burstTime > 0 && burstTime < 0.68) {
+            startFlash.pixels.forEach((pixel) => {
+              const reach = pixel.speed * burstTime;
+              const px = vw * 0.5 + Math.cos(pixel.angle) * reach;
+              const py = vh * 0.5 + Math.sin(pixel.angle) * reach;
+              const opacity = Math.max(0, 1 - burstTime / 0.68);
+              ctx.fillStyle = `rgba(18,14,22,${opacity})`;
+              ctx.fillRect(Math.round(px), Math.round(py), pixel.size, pixel.size);
+            });
+          }
+          ctx.restore();
         }
       }
 
@@ -3875,7 +3891,7 @@
             sfxHeartbeat();
           }
         } else if (gamePhase === 'countdown') {
-          hudTimer.textContent = 'GO!';
+          hudTimer.textContent = 'READY';
         }
       }
 
@@ -3969,6 +3985,35 @@
 
         camShake = Math.max(0, camShake - dt * 8.0);
         renderMiniAvatars(now / 1000);
+
+        if (startFlash) {
+          startFlash.elapsed += dt;
+          if (!startFlash.pulsePlayed && startFlash.elapsed >= 0.24) {
+            startFlash.pulsePlayed = true;
+            sfxHeartbeat();
+            camShake = Math.max(camShake, 0.9);
+          }
+          if (!startFlash.flashPlayed && startFlash.elapsed >= 0.56) {
+            startFlash.flashPlayed = true;
+            sfxCutsceneFuse();
+            camShake = Math.max(camShake, 4.5);
+            try { navigator.vibrate?.([18, 28, 34]); } catch (_) {}
+          }
+          if (!startFlash.goShown && startFlash.elapsed >= 0.82) {
+            startFlash.goShown = true;
+            gamePhase = 'racing';
+            raceStartMs = now;
+            bannerEl.style.display = 'block';
+            bannerTitle.style.color = '#08070a';
+            bannerTitle.textContent = 'GO!';
+            sfxCountdown(true);
+          }
+          if (startFlash.goShown && startFlash.elapsed >= 1.42) {
+            if (startFlash.sequence === raceSequence) bannerEl.style.display = 'none';
+            bannerTitle.style.color = '';
+            startFlash = null;
+          }
+        }
 
         if (gamePhase === 'intro') {
           requestAnimationFrame(loop);
