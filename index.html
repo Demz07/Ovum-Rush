@@ -1297,6 +1297,9 @@
           e.preventDefault();
           ensureSfxCtx();
           keyBoost = true;
+        } else if (e.code === 'KeyE') {
+          e.preventDefault();
+          usePowerup();
         } else if (e.key === 'm' || e.key === 'M') {
           toggleMic();
         }
@@ -2612,8 +2615,8 @@
         powerupButton.classList.toggle('ready', !!kind);
         powerupButton.disabled = !kind || gamePhase !== 'racing' || powerupRequestPending;
         powerupButton.setAttribute('aria-label', kind ? `Use ${kind} power-up` : 'No power-up collected');
-        powerupButton.title = kind ? `Tap to use ${kind}` : 'Collect a race power-up';
-        powerupLabel.textContent = kind ? kind.toUpperCase() : 'EMPTY';
+        powerupButton.title = kind ? `Tap or press E to use ${kind}` : 'Collect a race power-up';
+        powerupLabel.textContent = kind ? `${kind.toUpperCase()} [E]` : 'EMPTY';
         powerupIconCtx.clearRect(0, 0, powerupIcon.width, powerupIcon.height);
         drawProceduralPowerIcon(powerupIconCtx, powerupIcon.width / 2, powerupIcon.height / 2, 16, kind, performance.now() / 1000, !kind);
       }
