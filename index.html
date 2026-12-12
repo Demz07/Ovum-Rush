@@ -136,9 +136,9 @@
     }
 
     /* Keyframe Game Animations */
-    @keyframes floatBob {
-      0%, 100% { transform: translateY(0px); }
-      50% { transform: translateY(-5px); }
+    @keyframes loadingGlow {
+      0%, 100% { filter: drop-shadow(0 0 4px rgba(255,255,255,.55)); }
+      50% { filter: drop-shadow(0 0 12px rgba(255,230,128,.95)); }
     }
     @keyframes popIn {
       0% { opacity: 0; transform: scale(0.86) translateY(8px); }
@@ -169,10 +169,6 @@
     @keyframes joystickPulse {
       0%, 100% { box-shadow: 0 0 0 3px rgba(125, 255, 179, 0.07), 0 0 18px rgba(125, 255, 179, 0.14); }
       50% { box-shadow: 0 0 0 6px rgba(125, 255, 179, 0.12), 0 0 28px rgba(125, 255, 179, 0.25); }
-    }
-    @keyframes loadingGlow {
-      0%, 100% { filter: drop-shadow(0 0 4px rgba(255,255,255,.55)); }
-      50% { filter: drop-shadow(0 0 12px rgba(255,230,128,.95)); }
     }
 
     /* Stepped Pixel Frame */
@@ -420,23 +416,6 @@
       gap: 16px;
       margin: auto 0;
       padding: 8px 0;
-    }
-
-    .logo-wrap {
-      text-align: center;
-      animation: floatBob 3.2s ease-in-out infinite;
-    }
-    .emblem-svg {
-      width: 64px;
-      height: 44px;
-      margin-bottom: 8px;
-      filter: drop-shadow(0 0 12px rgba(255, 250, 220, 0.65));
-    }
-    .logo-main {
-      font-size: clamp(24px, 6.5vw, 38px);
-      line-height: 1.25;
-      text-shadow: 0 4px 0 #2b2433, 0 0 22px rgba(255, 255, 255, 0.45);
-      letter-spacing: 2px;
     }
 
     .menu-card {
@@ -886,8 +865,6 @@
     @media (max-height: 620px) {
       #titleScreen { padding-top: max(8px, env(safe-area-inset-top)); padding-bottom: max(8px, env(safe-area-inset-bottom)); }
       .title-center { gap: 9px; padding: 4px 0; }
-      .emblem-svg { width: 48px; height: 32px; margin-bottom: 3px; }
-      .logo-main { font-size: clamp(21px, 5vw, 32px); }
       .menu-card { padding: 9px; gap: 7px; }
       .menu-card > .g-btn { min-height: 36px; padding-top: 6px; padding-bottom: 6px; }
       .roster-box { max-height: min(18vh, 112px); }
@@ -898,7 +875,6 @@
     @media (orientation: landscape) and (max-height: 480px) {
       #titleScreen { justify-content: flex-start; }
       .title-center { flex-direction: row; justify-content: center; max-width: 720px; gap: 18px; margin: auto 0; }
-      .logo-wrap { flex: 0 0 34%; }
       .title-center > .menu-card { flex: 1; width: auto; max-width: 390px; }
       .title-center > #roomPanel { max-width: 390px; }
       .controller-controls { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 58px); }
@@ -968,22 +944,6 @@
     </div>
 
     <div class="title-center">
-      <div class="logo-wrap">
-        <svg class="emblem-svg" viewBox="0 0 16 11" shape-rendering="crispEdges">
-          <!-- Glowing Egg -->
-          <rect x="9" y="2" width="5" height="7" fill="#fff9e6"/>
-          <rect x="8" y="3" width="7" height="5" fill="#fff9e6"/>
-          <rect x="10" y="4" width="3" height="3" fill="#ffffff"/>
-          <!-- Swimming Sperm -->
-          <rect x="4" y="4" width="3" height="3" fill="#ffffff"/>
-          <rect x="3" y="5" width="1" height="1" fill="#ffffff"/>
-          <rect x="2" y="4" width="1" height="1" fill="#ffffff"/>
-          <rect x="1" y="5" width="1" height="1" fill="#ffffff"/>
-          <rect x="0" y="6" width="1" height="1" fill="#ffffff"/>
-        </svg>
-        <h1 class="logo-main">OVUM<br>RUSH</h1>
-      </div>
-
       <!-- Minimal Arcade Menu -->
       <div id="modeCard" class="g-frame menu-card">
         <button id="quickSoloBtn" class="g-btn gold menu-opt primary-opt">
