@@ -661,7 +661,7 @@
       justify-content: center;
       gap: 2px;
       pointer-events: auto;
-      border: 2px solid #5c5662;
+      border: 1px solid #5c5662;
       background: rgba(6, 5, 8, .92);
       color: #aaa;
       box-shadow: 0 4px 0 #1f1b24;
@@ -3195,17 +3195,12 @@
           : 0;
         const losers = Array.from(racers.values())
           .filter(r => r.id !== winner.id)
-          .map((r, idx) => {
-            const angle = (idx / Math.max(1, racers.size - 1)) * Math.PI * 2;
-            const radius = eggCell.r + 18 + (idx % 5) * 7;
-            return {
-              id: r.id,
-              fromX: r.x,
-              fromY: r.y,
-              targetX: eggCell.x + Math.cos(angle) * radius,
-              targetY: eggCell.y + Math.sin(angle) * radius
-            };
-          });
+          .map((r) => ({
+            id: r.id,
+            fromX: r.x,
+            fromY: r.y,
+            startAngle: r.angle
+          }));
 
         cutscene = {
           time: 0,
@@ -3214,6 +3209,8 @@
           rewardXp,
           didWin,
           newBest,
+          returnFocusX: cam.x + vw * 0.5,
+          returnFocusY: cam.y + vh * 0.5,
           fused: false,
           ringTriggered: false,
           othersFading: false,
@@ -3242,8 +3239,9 @@
         cutscene.time += dt;
         const t = cutscene.time;
 
-        // Smooth camera zoom onto the Egg Cell
-        const targetZoom = t < 2.2 ? 1.85 : 1.55;
+        // Zoom in on the win, then pull back toward the player's race position.
+        const returnProgress = Math.max(0, Math.min(1, (t - 2.05) / 0.75));
+        const targetZoom = t < 2.05 ? 1.85 : 1.85 - returnProgress * 0.85;
         camZoom += (targetZoom - camZoom) * (1 - Math.exp(-3.5 * dt));
 
         // Animate winning sperm burrowing into the egg core & absorbing
@@ -3269,29 +3267,31 @@
           }
         }
 
-        // Pull rivals into the egg's orbit, then dissolve them before the result banner.
-        const pullProgress = Math.min(1, Math.max(0, (t - 1.35) / 0.85));
-        const pullEase = 1 - Math.pow(1 - pullProgress, 3);
+        // Rivals stay where the race ended and fade out there after the winner's egg entry.
         cutscene.losers.forEach((loser) => {
           const r = racers.get(loser.id);
           if (!r) return;
-          r.x = loser.fromX + (loser.targetX - loser.fromX) * pullEase;
-          r.y = loser.fromY + (loser.targetY - loser.fromY) * pullEase;
-          if (t >= 1.65) r.alpha = Math.max(0, 1 - (t - 1.65) / 0.52);
+          r.x = loser.fromX;
+          r.y = loser.fromY;
+          if (t >= 1.65) {
+            const deathProgress = Math.min(1, (t - 1.65) / 0.62);
+            r.alpha = Math.max(0, 1 - deathProgress);
+            r.angle = loser.startAngle + deathProgress * Math.PI * 0.6;
+          }
           updateSpine(r, dt);
         });
         if (t >= 1.65 && !cutscene.othersFading) {
           cutscene.othersFading = true;
           cutscene.losers.forEach((loser) => {
-            for (let i = 0; i < 10; i++) {
+            for (let i = 0; i < 12; i++) {
               const a = Math.random() * Math.PI * 2;
-              const speed = 18 + Math.random() * 48;
+              const speed = 14 + Math.random() * 42;
               particles.push({
-                x: loser.targetX,
-                y: loser.targetY,
+                x: loser.fromX,
+                y: loser.fromY,
                 vx: Math.cos(a) * speed,
                 vy: Math.sin(a) * speed,
-                life: 0.45 + Math.random() * 0.3
+                life: 0.4 + Math.random() * 0.32
               });
             }
           });
@@ -3324,8 +3324,8 @@
           }
         }
 
-        // Show clean Victory Banner docked below the glowing zygote at t = 2.25s
-        if (t >= 2.25 && !cutscene.bannerShown) {
+        // Show the result only after the camera has returned to the winner's race position.
+        if (t >= 3.0 && !cutscene.bannerShown) {
           cutscene.bannerShown = true;
           gamePhase = 'finished';
           bannerEl.classList.add('bottom-dock');
@@ -3667,8 +3667,12 @@
         let focusX = startPos.x + 80;
         let focusY = startPos.y;
         if (gamePhase === 'cutscene' || gamePhase === 'finished') {
-          focusX = eggCell.x;
-          focusY = eggCell.y;
+          const returnProgress = gamePhase === 'finished'
+            ? 1
+            : Math.max(0, Math.min(1, (cutscene.time - 2.05) / 0.75));
+          const returnEase = 1 - Math.pow(1 - returnProgress, 3);
+          focusX = eggCell.x + (cutscene.returnFocusX - eggCell.x) * returnEase;
+          focusY = eggCell.y + (cutscene.returnFocusY - eggCell.y) * returnEase;
         } else if (me) {
           focusX = me.x + me.vx * 0.16;
           focusY = me.y + me.vy * 0.16;
