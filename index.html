@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>OVUM RUSH</title>
-  <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
+  <script defer src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
@@ -53,6 +53,88 @@
       pointer-events: none;
     }
 
+    /* First-load swim-in */
+    .loading-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: radial-gradient(ellipse at 50% 45%, #170d18 0%, #050407 52%, #000 100%);
+      opacity: 1;
+      visibility: visible;
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+    .loading-screen.is-done {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .loading-card {
+      width: min(100%, 410px);
+      padding: clamp(18px, 5vw, 30px);
+      border: 2px solid #fff;
+      background: rgba(6, 5, 8, .94);
+      box-shadow: 5px 5px 0 #000, 8px 8px 0 rgba(255,255,255,.14);
+      text-align: center;
+    }
+    .loading-title {
+      color: var(--c-gold);
+      font: 10px/1.7 var(--px);
+      letter-spacing: 1px;
+    }
+    .loading-subtitle {
+      margin-top: 7px;
+      color: #bcb6c3;
+      font: 7px/1.7 var(--px);
+    }
+    .loading-route {
+      position: relative;
+      height: 54px;
+      margin: 22px 0 10px;
+      border-bottom: 2px dashed rgba(255,255,255,.22);
+    }
+    .loading-swimmer {
+      position: absolute;
+      left: 0%;
+      bottom: 6px;
+      width: 42px;
+      height: 25px;
+      transform: translateX(-50%);
+      animation: loadingGlow .7s ease-in-out infinite;
+      will-change: left;
+    }
+    .loading-egg {
+      position: absolute;
+      right: 0;
+      bottom: 3px;
+      width: 27px;
+      height: 34px;
+      filter: drop-shadow(0 0 10px rgba(255,230,128,.75));
+    }
+    .loading-caption {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      color: #fff;
+      font: 7px/1.6 var(--px);
+    }
+    .loading-track {
+      height: 12px;
+      margin-top: 10px;
+      padding: 2px;
+      border: 2px solid #fff;
+      background: #100d13;
+    }
+    .loading-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #7dffb3, #ffe680);
+      box-shadow: 0 0 12px rgba(255,230,128,.55);
+      transition: width .12s linear;
+    }
+
     /* Keyframe Game Animations */
     @keyframes floatBob {
       0%, 100% { transform: translateY(0px); }
@@ -83,6 +165,14 @@
     @keyframes dropdownReveal {
       from { opacity: 0; transform: translateY(-7px) scale(0.97); }
       to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes joystickPulse {
+      0%, 100% { box-shadow: 0 0 0 3px rgba(125, 255, 179, 0.07), 0 0 18px rgba(125, 255, 179, 0.14); }
+      50% { box-shadow: 0 0 0 6px rgba(125, 255, 179, 0.12), 0 0 28px rgba(125, 255, 179, 0.25); }
+    }
+    @keyframes loadingGlow {
+      0%, 100% { filter: drop-shadow(0 0 4px rgba(255,255,255,.55)); }
+      50% { filter: drop-shadow(0 0 12px rgba(255,230,128,.95)); }
     }
 
     /* Stepped Pixel Frame */
@@ -291,7 +381,7 @@
       display: flex;
       flex-direction: column;
       gap: 6px;
-      min-width: 116px;
+      min-width: 148px;
       padding: 8px;
       background: rgba(6, 5, 8, 0.98);
       border: 2px solid #ffffff;
@@ -579,6 +669,84 @@
       border-color: #ffffff;
     }
 
+    .controller-controls {
+      position: absolute;
+      left: max(14px, env(safe-area-inset-left));
+      bottom: calc(max(14px, env(safe-area-inset-bottom)) + 70px);
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+      pointer-events: auto;
+    }
+    #controllerToggleBtn {
+      min-height: 30px;
+      padding: 5px 8px;
+      border: 2px solid var(--c-green);
+      background: rgba(6, 12, 10, .94);
+      color: var(--c-green);
+      box-shadow: 0 3px 0 #234333, 0 0 12px rgba(125,255,179,.16);
+      font: 7px/1.2 var(--px);
+      touch-action: manipulation;
+    }
+    #controllerToggleBtn[aria-pressed="true"] {
+      background: var(--c-green);
+      color: #00140a;
+      animation: pulseBorder 1.6s infinite;
+    }
+    .joystick-wrap[hidden] { display: none !important; }
+    .joystick-base {
+      position: relative;
+      width: clamp(82px, 25vw, 112px);
+      height: clamp(82px, 25vw, 112px);
+      border: 3px solid rgba(255,255,255,.8);
+      background: radial-gradient(circle at 40% 32%, rgba(35,53,46,.96), rgba(5,9,8,.96) 72%);
+      box-shadow: inset 0 0 0 3px rgba(125,255,179,.12), 0 5px 0 #1d2922;
+      border-radius: 50% !important;
+      touch-action: none;
+      user-select: none;
+      cursor: grab;
+      animation: joystickPulse 2.2s ease-in-out infinite;
+    }
+    .joystick-base.dragging { cursor: grabbing; border-color: var(--c-gold); }
+    .joystick-axis {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      background: rgba(255,255,255,.14);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+    .joystick-axis.horizontal { width: 72%; height: 1px; }
+    .joystick-axis.vertical { width: 1px; height: 72%; }
+    .joystick-knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 42%;
+      height: 42%;
+      border: 3px solid #fff;
+      background: linear-gradient(145deg, #a2ffd0, #1b9e67);
+      box-shadow: 0 4px 0 #125638, 0 0 17px rgba(125,255,179,.55), inset 0 0 0 3px rgba(0,0,0,.15);
+      border-radius: 50% !important;
+      transform: translate(-50%, -50%);
+      transition: left .08s ease-out, top .08s ease-out, background .15s;
+      pointer-events: none;
+      will-change: left, top;
+    }
+    .joystick-base.dragging .joystick-knob {
+      border-color: var(--c-gold);
+      background: linear-gradient(145deg, #fff2ae, #ffb52e);
+      transition: none;
+    }
+    .joystick-caption {
+      margin-top: 4px;
+      color: rgba(255,255,255,.74);
+      text-align: center;
+      font: 6px/1.4 var(--px);
+      text-shadow: 0 1px 3px #000;
+    }
+
     /* Center Arcade Banner */
     #banner {
       position: fixed;
@@ -723,6 +891,8 @@
       .menu-card { padding: 9px; gap: 7px; }
       .menu-card > .g-btn { min-height: 36px; padding-top: 6px; padding-bottom: 6px; }
       .roster-box { max-height: min(18vh, 112px); }
+      .controller-controls { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 68px); }
+      .joystick-base { width: clamp(68px, 22vw, 90px); height: clamp(68px, 22vw, 90px); }
     }
 
     @media (orientation: landscape) and (max-height: 480px) {
@@ -731,10 +901,36 @@
       .logo-wrap { flex: 0 0 34%; }
       .title-center > .menu-card { flex: 1; width: auto; max-width: 390px; }
       .title-center > #roomPanel { max-width: 390px; }
+      .controller-controls { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 58px); }
+      .joystick-base { width: clamp(58px, 20vw, 76px); height: clamp(58px, 20vw, 76px); }
+      #controllerToggleBtn { min-height: 26px; padding: 3px 6px; font-size: 6px; }
     }
   </style>
 </head>
 <body>
+  <div id="loadingScreen" class="loading-screen" role="status" aria-live="polite">
+    <div class="loading-card">
+      <div class="loading-title">OVUM RUSH</div>
+      <div class="loading-subtitle">PREPARING THE SWIMWAY</div>
+      <div class="loading-route" aria-hidden="true">
+        <svg id="loadingSwimmer" class="loading-swimmer" viewBox="0 0 48 26" shape-rendering="crispEdges">
+          <path d="M5 18 L10 14 L14 19 L18 13 L22 17 L26 11" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="square"/>
+          <rect x="27" y="7" width="10" height="11" fill="#fff"/>
+          <rect x="29" y="4" width="7" height="3" fill="#fff"/>
+          <rect x="30" y="9" width="4" height="4" fill="#ffe680"/>
+        </svg>
+        <svg class="loading-egg" viewBox="0 0 16 20" shape-rendering="crispEdges">
+          <rect x="5" y="1" width="6" height="18" fill="#fff9e6"/>
+          <rect x="2" y="4" width="12" height="12" fill="#fff9e6"/>
+          <rect x="5" y="7" width="6" height="6" fill="#ffe680"/>
+        </svg>
+      </div>
+      <div class="loading-caption"><span id="loadingStatus">SWIMMING TO THE EGG</span><span id="loadingPercent">0%</span></div>
+      <div class="loading-track" role="progressbar" aria-label="Loading game" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div id="loadingFill" class="loading-fill"></div>
+      </div>
+    </div>
+  </div>
   <canvas id="game"></canvas>
   <canvas id="labels"></canvas>
   <div class="cinema-bar top"></div>
@@ -761,6 +957,7 @@
           OPTIONS <span aria-hidden="true">▾</span>
         </button>
         <div id="titleToolsMenu" class="title-tools-menu" role="group" aria-label="Game options" hidden>
+          <button id="titleControllerBtn" class="g-btn dark sm" type="button" aria-pressed="false">MOVE: AIM</button>
           <button id="titleMicBtn" class="g-btn dark sm muted" type="button">
             <span class="eq" id="titleEq"><i></i><i></i><i></i></span>
             <span>MIC</span>
@@ -884,6 +1081,19 @@
       </div>
       <div class="atp-track">
         <div id="atpFill" class="atp-fill"></div>
+      </div>
+    </div>
+
+    <!-- Optional virtual joystick controller -->
+    <div class="controller-controls">
+      <button id="controllerToggleBtn" type="button" aria-pressed="false" aria-label="Switch steering controller">AIM</button>
+      <div id="joystickWrap" class="joystick-wrap" hidden>
+        <div id="joystickBase" class="joystick-base" role="group" aria-label="Virtual steering joystick" aria-describedby="joystickCaption">
+          <span class="joystick-axis horizontal"></span>
+          <span class="joystick-axis vertical"></span>
+          <span id="joystickKnob" class="joystick-knob"></span>
+        </div>
+        <div id="joystickCaption" class="joystick-caption">DRAG TO STEER</div>
       </div>
     </div>
 
@@ -1069,6 +1279,10 @@
       let touchTapStart = null;
       let boostPointerId = null;
       let tapBoostTimeout = null;
+      let joystickMode = false;
+      let joystickVector = { x: 0, y: 0 };
+      let joystickPointerId = null;
+      try { joystickMode = localStorage.getItem('ovumRushControlMode') === 'joystick'; } catch (_) {}
 
       window.addEventListener('mousemove', (e) => {
         pointer.screenX = e.clientX;
@@ -1149,6 +1363,9 @@
       });
 
       const boostPad = document.getElementById('boostPad');
+      const joystickWrap = document.getElementById('joystickWrap');
+      const joystickBase = document.getElementById('joystickBase');
+      const joystickKnob = document.getElementById('joystickKnob');
       function setPadBoost(active) {
         padBoost = active;
         boostPad.classList.toggle('active', active);
@@ -1190,6 +1407,9 @@
         keyBoost = false;
         mouseBoost = false;
         boostPointerId = null;
+        lastTouchTap = null;
+        if (tapBoostTimeout) { clearTimeout(tapBoostTimeout); tapBoostTimeout = null; }
+        resetJoystick();
         setPadBoost(false);
       });
 
@@ -1708,6 +1928,8 @@
         entryAngle: 0,
         fused: false,
         ringTriggered: false,
+        othersFading: false,
+        losers: [],
         bannerShown: false
       };
 
@@ -1723,6 +1945,8 @@
       const titleTools = document.getElementById('titleTools');
       const titleToolsToggle = document.getElementById('titleToolsToggle');
       const titleToolsMenu = document.getElementById('titleToolsMenu');
+      const titleControllerBtn = document.getElementById('titleControllerBtn');
+      const controllerToggleBtn = document.getElementById('controllerToggleBtn');
       const modeCard = document.getElementById('modeCard');
       const quickSoloBtn = document.getElementById('quickSoloBtn');
       const createBtn = document.getElementById('createBtn');
@@ -1771,6 +1995,63 @@
       const renameInput = document.getElementById('renameInput');
       const renameSaveBtn = document.getElementById('renameSaveBtn');
       const renameCancelBtn = document.getElementById('renameCancelBtn');
+
+      function resetJoystick() {
+        joystickVector = { x: 0, y: 0 };
+        joystickPointerId = null;
+        joystickBase.classList.remove('dragging');
+        joystickKnob.style.left = '50%';
+        joystickKnob.style.top = '50%';
+      }
+      function setControllerMode(useJoystick) {
+        joystickMode = !!useJoystick;
+        joystickWrap.hidden = !joystickMode;
+        resetJoystick();
+        titleControllerBtn.textContent = joystickMode ? 'MOVE: JOYSTICK' : 'MOVE: AIM';
+        titleControllerBtn.setAttribute('aria-pressed', String(joystickMode));
+        controllerToggleBtn.textContent = joystickMode ? 'JOY ✓' : 'AIM';
+        controllerToggleBtn.setAttribute('aria-pressed', String(joystickMode));
+        try { localStorage.setItem('ovumRushControlMode', joystickMode ? 'joystick' : 'aim'); } catch (_) {}
+      }
+      function moveJoystick(e) {
+        const rect = joystickBase.getBoundingClientRect();
+        const radius = Math.max(1, rect.width * 0.34);
+        let x = (e.clientX - (rect.left + rect.width / 2)) / radius;
+        let y = (e.clientY - (rect.top + rect.height / 2)) / radius;
+        const magnitude = Math.hypot(x, y);
+        if (magnitude > 1) { x /= magnitude; y /= magnitude; }
+        joystickVector = { x, y };
+        joystickKnob.style.left = `calc(50% + ${x * radius}px)`;
+        joystickKnob.style.top = `calc(50% + ${y * radius}px)`;
+      }
+      joystickBase.addEventListener('pointerdown', (e) => {
+        if (!joystickMode || (e.pointerType === 'mouse' && e.button !== 0)) return;
+        e.preventDefault();
+        ensureSfxCtx();
+        sfxClick();
+        try { navigator.vibrate?.(8); } catch (_) {}
+        joystickPointerId = e.pointerId;
+        joystickBase.classList.add('dragging');
+        try { joystickBase.setPointerCapture(e.pointerId); } catch (_) {}
+        moveJoystick(e);
+      });
+      window.addEventListener('pointermove', (e) => {
+        if (e.pointerId === joystickPointerId) moveJoystick(e);
+      }, { passive: true });
+      function releaseJoystickPointer(e) {
+        if (e.pointerId === joystickPointerId) resetJoystick();
+      }
+      window.addEventListener('pointerup', releaseJoystickPointer);
+      window.addEventListener('pointercancel', releaseJoystickPointer);
+      controllerToggleBtn.addEventListener('click', () => {
+        sfxClick();
+        setControllerMode(!joystickMode);
+      });
+      titleControllerBtn.addEventListener('click', () => {
+        sfxClick();
+        setControllerMode(!joystickMode);
+      });
+      setControllerMode(joystickMode);
 
       function sanitizeName(raw) {
         const trimmed = (typeof raw === 'string' ? raw : '').trim().slice(0, 14);
@@ -2089,6 +2370,8 @@
           entryAngle: 0,
           fused: false,
           ringTriggered: false,
+          othersFading: false,
+          losers: [],
           bannerShown: false
         };
       }
@@ -2656,6 +2939,19 @@
         const entryAngle = winRacer
           ? Math.atan2(eggCell.y - winRacer.y, eggCell.x - winRacer.x)
           : 0;
+        const losers = Array.from(racers.values())
+          .filter(r => r.id !== winner.id)
+          .map((r, idx) => {
+            const angle = (idx / Math.max(1, racers.size - 1)) * Math.PI * 2;
+            const radius = eggCell.r + 18 + (idx % 5) * 7;
+            return {
+              id: r.id,
+              fromX: r.x,
+              fromY: r.y,
+              targetX: eggCell.x + Math.cos(angle) * radius,
+              targetY: eggCell.y + Math.sin(angle) * radius
+            };
+          });
 
         cutscene = {
           time: 0,
@@ -2666,6 +2962,8 @@
           newBest,
           fused: false,
           ringTriggered: false,
+          othersFading: false,
+          losers,
           bannerShown: false
         };
 
@@ -2715,6 +3013,34 @@
             winRacer.y += (eggCell.y - winRacer.y) * 4 * dt;
             updateSpine(winRacer, dt);
           }
+        }
+
+        // Pull rivals into the egg's orbit, then dissolve them before the result banner.
+        const pullProgress = Math.min(1, Math.max(0, (t - 1.35) / 0.85));
+        const pullEase = 1 - Math.pow(1 - pullProgress, 3);
+        cutscene.losers.forEach((loser) => {
+          const r = racers.get(loser.id);
+          if (!r) return;
+          r.x = loser.fromX + (loser.targetX - loser.fromX) * pullEase;
+          r.y = loser.fromY + (loser.targetY - loser.fromY) * pullEase;
+          if (t >= 1.65) r.alpha = Math.max(0, 1 - (t - 1.65) / 0.52);
+          updateSpine(r, dt);
+        });
+        if (t >= 1.65 && !cutscene.othersFading) {
+          cutscene.othersFading = true;
+          cutscene.losers.forEach((loser) => {
+            for (let i = 0; i < 10; i++) {
+              const a = Math.random() * Math.PI * 2;
+              const speed = 18 + Math.random() * 48;
+              particles.push({
+                x: loser.targetX,
+                y: loser.targetY,
+                vx: Math.cos(a) * speed,
+                vy: Math.sin(a) * speed,
+                life: 0.45 + Math.random() * 0.3
+              });
+            }
+          });
         }
 
         // Cortical membrane shockwave at t = 0.7s
@@ -3275,8 +3601,19 @@
           const wantsBoost = keyBoost || mouseBoost || padBoost;
 
           if (me) {
-            const worldTargetX = cam.x + pointer.screenX / PIXEL_SIZE;
-            const worldTargetY = cam.y + pointer.screenY / PIXEL_SIZE;
+            let worldTargetX;
+            let worldTargetY;
+            const joystickMagnitude = Math.hypot(joystickVector.x, joystickVector.y);
+            if (joystickMode && joystickMagnitude > 0.08) {
+              worldTargetX = me.x + joystickVector.x * 160;
+              worldTargetY = me.y + joystickVector.y * 160;
+            } else if (joystickMode) {
+              worldTargetX = me.x + Math.cos(me.angle) * 90;
+              worldTargetY = me.y + Math.sin(me.angle) * 90;
+            } else {
+              worldTargetX = cam.x + pointer.screenX / PIXEL_SIZE;
+              worldTargetY = cam.y + pointer.screenY / PIXEL_SIZE;
+            }
             stepRacerPhysics(me, worldTargetX, worldTargetY, wantsBoost, dt, canMove);
           }
 
@@ -3321,6 +3658,46 @@
       }
 
       requestAnimationFrame(loop);
+
+      // Show a short first-load swim-in; never block play if a web font is offline.
+      const loadingScreen = document.getElementById('loadingScreen');
+      const loadingSwimmer = document.getElementById('loadingSwimmer');
+      const loadingFill = document.getElementById('loadingFill');
+      const loadingPercent = document.getElementById('loadingPercent');
+      const loadingStatus = document.getElementById('loadingStatus');
+      const loadingStartedAt = performance.now();
+      let loadingPercentValue = 0;
+      let loadingReady = false;
+      let loadingFinishStartedAt = null;
+      const fontsReady = document.fonts?.ready || Promise.resolve();
+      Promise.race([
+        Promise.resolve(fontsReady).catch(() => {}),
+        new Promise(resolve => setTimeout(resolve, 2200))
+      ]).then(() => { loadingReady = true; });
+
+      function animateFirstLoad(now) {
+        const elapsed = now - loadingStartedAt;
+        if (loadingReady && elapsed >= 950 && loadingFinishStartedAt === null) {
+          loadingFinishStartedAt = now;
+        }
+        const target = loadingFinishStartedAt === null
+          ? Math.min(90, (elapsed / 1400) * 90)
+          : 90 + 10 * Math.min(1, (now - loadingFinishStartedAt) / 420);
+        loadingPercentValue = Math.max(loadingPercentValue, target);
+        const value = Math.round(loadingPercentValue);
+        loadingFill.style.width = `${value}%`;
+        loadingPercent.textContent = `${value}%`;
+        loadingSwimmer.style.left = `${4 + value * 0.82}%`;
+        loadingScreen.querySelector('[role="progressbar"]').setAttribute('aria-valuenow', String(value));
+        if (value >= 100) {
+          loadingStatus.textContent = 'READY TO RACE';
+          loadingScreen.classList.add('is-done');
+          setTimeout(() => loadingScreen.remove(), 500);
+          return;
+        }
+        requestAnimationFrame(animateFirstLoad);
+      }
+      requestAnimationFrame(animateFirstLoad);
     })();
   </script>
 </body>

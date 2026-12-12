@@ -14,7 +14,7 @@ Open `http://localhost:8000` in a modern browser. The game loads PeerJS and the 
 
 ## Controls
 
-- **Steer:** move your mouse or drag on the playfield.
+- **Steer:** move your mouse or drag on the playfield, or choose **MOVE: JOYSTICK** from OPTIONS / the in-game controller switch and drag the virtual stick. The stick springs back with a glow when released.
 - **Boost:** hold Space, hold the mouse button on the playfield, hold the on-screen BOOST pad, or double-tap the playfield on mobile for a short burst.
 - **Mute/unmute:** use the MIC button (or press **M**).
 - **Multiplayer:** host a room and share its code, or enter a host's code to join. WebRTC connectivity depends on the players' networks and browser permissions.
