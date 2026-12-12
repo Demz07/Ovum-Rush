@@ -960,7 +960,7 @@
       <div class="orientation-device" aria-hidden="true"></div>
       <strong id="orientationTitle" class="orientation-title">ROTATE TO LANDSCAPE</strong>
       <span class="orientation-copy">TURN YOUR DEVICE SIDEWAYS TO PLAY</span>
-      <button id="orientationLockBtn" class="g-btn" type="button">TRY LANDSCAPE</button>
+      <button id="orientationLockBtn" class="g-btn" type="button">TRY FULLSCREEN + LANDSCAPE</button>
     </div>
   </div>
 
@@ -2035,9 +2035,11 @@
       const orientationOverlay = document.getElementById('orientationOverlay');
       const orientationLockBtn = document.getElementById('orientationLockBtn');
 
+      let fullscreenRequestPending = false;
       function isTouchHandheld() {
         const coarsePointer = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
-        return coarsePointer && Math.min(window.innerWidth, window.innerHeight) <= 1100;
+        const mobileUA = /Android|iPhone|iPad|iPod|Tablet/i.test(navigator.userAgent || '');
+        return (coarsePointer || mobileUA) && Math.min(window.innerWidth, window.innerHeight) <= 1100;
       }
       function updateOrientationGuard() {
         const needsLandscape = isTouchHandheld() && window.innerHeight > window.innerWidth;
@@ -2045,20 +2047,42 @@
         orientationOverlay.setAttribute('aria-hidden', String(!needsLandscape));
       }
       async function requestLandscapeMode() {
-        if (!isTouchHandheld()) return;
-        if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-          try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch (_) {}
+        if (!isTouchHandheld() || fullscreenRequestPending) return;
+        fullscreenRequestPending = true;
+        const page = document.documentElement;
+        const requestFullscreen = page.requestFullscreen || page.webkitRequestFullscreen || page.msRequestFullscreen;
+        const alreadyFullscreen = document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement;
+        try {
+          if (!alreadyFullscreen && requestFullscreen) {
+            try {
+              const result = requestFullscreen.call(page);
+              if (result?.then) await result;
+            } catch (_) {
+              try {
+                const retry = requestFullscreen.call(page, { navigationUI: 'hide' });
+                if (retry?.then) await retry;
+              } catch (_) {}
+            }
+          }
+          try { await screen.orientation?.lock?.('landscape'); } catch (_) {}
+        } finally {
+          fullscreenRequestPending = false;
+          updateOrientationGuard();
         }
-        try { await screen.orientation?.lock?.('landscape'); } catch (_) {}
-        updateOrientationGuard();
       }
-      orientationLockBtn.addEventListener('click', requestLandscapeMode);
+      [orientationLockBtn].forEach((button) => {
+        button.addEventListener('pointerdown', requestLandscapeMode, { capture: true });
+        button.addEventListener('click', requestLandscapeMode, { capture: true });
+      });
       [quickSoloBtn, createBtn, joinBtn, startRaceBtn].forEach((button) => {
+        button.addEventListener('pointerdown', requestLandscapeMode, { capture: true });
         button.addEventListener('click', requestLandscapeMode, { capture: true });
       });
       window.addEventListener('resize', updateOrientationGuard);
       window.visualViewport?.addEventListener('resize', updateOrientationGuard);
       screen.orientation?.addEventListener?.('change', updateOrientationGuard);
+      document.addEventListener('fullscreenchange', updateOrientationGuard);
+      document.addEventListener('webkitfullscreenchange', updateOrientationGuard);
       updateOrientationGuard();
 
       const roomPanel = document.getElementById('roomPanel');
