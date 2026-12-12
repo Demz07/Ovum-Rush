@@ -2008,6 +2008,7 @@
       const joinBox = document.getElementById('joinBox');
       const codeInput = document.getElementById('codeInput');
       const joinBtn = document.getElementById('joinBtn');
+      const startRaceBtn = document.getElementById('startRaceBtn');
       const statusMsg = document.getElementById('statusMsg');
       const orientationOverlay = document.getElementById('orientationOverlay');
       const orientationLockBtn = document.getElementById('orientationLockBtn');
@@ -2030,7 +2031,7 @@
         updateOrientationGuard();
       }
       orientationLockBtn.addEventListener('click', requestLandscapeMode);
-      [quickSoloBtn, createBtn, joinBtn].forEach((button) => {
+      [quickSoloBtn, createBtn, joinBtn, startRaceBtn].forEach((button) => {
         button.addEventListener('click', requestLandscapeMode, { capture: true });
       });
       window.addEventListener('resize', updateOrientationGuard);
@@ -2046,8 +2047,6 @@
       const rosterList = document.getElementById('rosterList');
       const roomMicBtn = document.getElementById('roomMicBtn');
       const addBotBtn = document.getElementById('addBotBtn');
-      const startRaceBtn = document.getElementById('startRaceBtn');
-      startRaceBtn.addEventListener('click', requestLandscapeMode, { capture: true });
       const waitHostMsg = document.getElementById('waitHostMsg');
       const roomStatusMsg = document.getElementById('roomStatusMsg');
 
