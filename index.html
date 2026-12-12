@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>OVUM RUSH</title>
   <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -413,10 +413,42 @@
       top: max(10px, env(safe-area-inset-top));
       left: max(10px, env(safe-area-inset-left));
       right: max(10px, env(safe-area-inset-right));
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 8px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-rows: auto auto;
+      align-items: start;
+      gap: 7px 8px;
+    }
+    .hud-top > #hudNameBtn {
+      grid-column: 1;
+      grid-row: 1;
+      justify-self: start;
+      width: fit-content;
+      max-width: 100%;
+    }
+    .hud-top > .hud-center-stats {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      justify-self: center;
+      max-width: 100%;
+    }
+    .hud-top > .hud-pill:last-child {
+      grid-column: 2;
+      grid-row: 1;
+      justify-self: end;
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    #hudNameBtn {
+      min-width: 0;
+      max-width: min(34vw, 250px);
+    }
+    #hudNameText {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .hud-pill {
@@ -600,11 +632,68 @@
       box-shadow: 0 0 6px var(--c-green);
     }
 
-    @media (max-width: 600px) {
+    @media (max-width: 720px) {
+      .hud-top {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-rows: auto auto;
+        align-items: start;
+        gap: 7px;
+      }
+      #hudNameBtn { grid-column: 1; grid-row: 1; max-width: 100%; }
+      .hud-top > .hud-center-stats {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        justify-self: center;
+      }
+      .hud-top > .hud-pill:last-child {
+        grid-column: 2;
+        grid-row: 1;
+        justify-self: end;
+        gap: 4px;
+        padding: 3px 4px;
+      }
       .hud-pill { padding: 4px 6px; font-size: 8px; gap: 5px; }
       .hud-center-stats { padding: 4px 8px; gap: 6px; }
       .avatar-mini { display: none; }
-      #boostPad { width: 70px; height: 70px; }
+      .atp-hud { width: min(43vw, 180px); }
+      #boostPad { width: clamp(62px, 18vw, 72px); height: clamp(62px, 18vw, 72px); }
+      #banner { width: min(94vw, 440px); padding: 14px 10px; }
+      #banner p { overflow-wrap: anywhere; }
+    }
+
+    @media (max-width: 380px) {
+      .top-bar { gap: 6px; }
+      .player-badge { gap: 5px; padding: 5px 7px; font-size: 8px; }
+      .progress-badge { min-width: 100px; font-size: 6px; }
+      .hud-top > .hud-pill:last-child .g-btn {
+        min-width: 30px;
+        min-height: 30px;
+        padding: 3px 4px;
+        font-size: 7px;
+      }
+      .hud-center-stats { gap: 5px; padding: 4px 6px; }
+      .hud-rank { font-size: 9px; }
+      .hud-timer { font-size: 7px; }
+      .atp-hud { width: 42vw; padding: 6px 7px; }
+    }
+
+    @media (max-height: 620px) {
+      #titleScreen { padding-top: max(8px, env(safe-area-inset-top)); padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+      .title-center { gap: 9px; padding: 4px 0; }
+      .emblem-svg { width: 48px; height: 32px; margin-bottom: 3px; }
+      .logo-main { font-size: clamp(21px, 5vw, 32px); }
+      .menu-card { padding: 9px; gap: 7px; }
+      .menu-card > .g-btn { min-height: 36px; padding-top: 6px; padding-bottom: 6px; }
+      .roster-box { max-height: min(18vh, 112px); }
+    }
+
+    @media (orientation: landscape) and (max-height: 480px) {
+      #titleScreen { justify-content: flex-start; }
+      .title-center { flex-direction: row; justify-content: center; max-width: 720px; gap: 18px; margin: auto 0; }
+      .logo-wrap { flex: 0 0 34%; }
+      .title-center > .menu-card { flex: 1; width: auto; max-width: 390px; }
+      .title-center > #roomPanel { max-width: 390px; }
     }
   </style>
 </head>
@@ -934,6 +1023,10 @@
       let mouseBoost = false;
       let padBoost = false;
       let wasBoosting = false;
+      let lastTouchTap = null;
+      let touchTapStart = null;
+      let ignoreTouchTapEnd = false;
+      let tapBoostTimeout = null;
 
       window.addEventListener('mousemove', (e) => {
         pointer.screenX = e.clientX;
@@ -952,18 +1045,55 @@
         ensureSfxCtx();
         if (e.touches.length > 0) {
           e.preventDefault();
-          pointer.screenX = e.touches[0].clientX;
-          pointer.screenY = e.touches[0].clientY;
+          const touch = e.changedTouches[0] || e.touches[0];
+          const now = performance.now();
+          pointer.screenX = touch.clientX;
+          pointer.screenY = touch.clientY;
+          touchTapStart = { x: touch.clientX, y: touch.clientY, moved: false };
+          ignoreTouchTapEnd = false;
+
+          if (gamePhase === 'racing' && lastTouchTap && now - lastTouchTap.time <= 320 &&
+              Math.hypot(touch.clientX - lastTouchTap.x, touch.clientY - lastTouchTap.y) <= 48) {
+            lastTouchTap = null;
+            ignoreTouchTapEnd = true;
+            setPadBoost(true);
+            if (tapBoostTimeout) clearTimeout(tapBoostTimeout);
+            tapBoostTimeout = setTimeout(() => {
+              setPadBoost(false);
+              tapBoostTimeout = null;
+            }, 420);
+          }
         }
       }, { passive: false });
 
       canvas.addEventListener('touchmove', (e) => {
         if (e.touches.length > 0) {
           e.preventDefault();
-          pointer.screenX = e.touches[0].clientX;
-          pointer.screenY = e.touches[0].clientY;
+          const touch = e.touches[0];
+          pointer.screenX = touch.clientX;
+          pointer.screenY = touch.clientY;
+          if (touchTapStart && Math.hypot(touch.clientX - touchTapStart.x, touch.clientY - touchTapStart.y) > 18) {
+            touchTapStart.moved = true;
+            lastTouchTap = null;
+          }
         }
       }, { passive: false });
+
+      canvas.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        if (touchTapStart && !touchTapStart.moved && !ignoreTouchTapEnd && gamePhase === 'racing') {
+          lastTouchTap = { x: touchTapStart.x, y: touchTapStart.y, time: performance.now() };
+        } else {
+          lastTouchTap = null;
+        }
+        touchTapStart = null;
+        ignoreTouchTapEnd = false;
+      }, { passive: false });
+      canvas.addEventListener('touchcancel', () => {
+        touchTapStart = null;
+        lastTouchTap = null;
+        ignoreTouchTapEnd = false;
+      });
 
       window.addEventListener('keydown', (e) => {
         if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
@@ -984,24 +1114,23 @@
         padBoost = active;
         boostPad.classList.toggle('active', active);
       }
-      boostPad.addEventListener('touchstart', (e) => {
+      boostPad.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
         e.preventDefault();
         e.stopPropagation();
         ensureSfxCtx();
         setPadBoost(true);
-      }, { passive: false });
-      boostPad.addEventListener('touchend', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        setPadBoost(false);
-      }, { passive: false });
-      boostPad.addEventListener('touchcancel', () => setPadBoost(false));
-      boostPad.addEventListener('mousedown', (e) => {
-        e.stopPropagation();
-        ensureSfxCtx();
-        setPadBoost(true);
+        try { boostPad.setPointerCapture(e.pointerId); } catch (_) {}
       });
-      window.addEventListener('mouseup', () => setPadBoost(false));
+      boostPad.addEventListener('pointerup', () => setPadBoost(false));
+      boostPad.addEventListener('pointercancel', () => setPadBoost(false));
+      boostPad.addEventListener('lostpointercapture', () => setPadBoost(false));
+      window.addEventListener('pointerup', () => setPadBoost(false));
+      window.addEventListener('blur', () => {
+        keyBoost = false;
+        mouseBoost = false;
+        setPadBoost(false);
+      });
 
       // ==================== SEEDED SMOOTH ANATOMICAL CANAL ====================
       function mulberry32(a) {
@@ -1500,6 +1629,7 @@
       let analyser = null;
       let analyserData = null;
 
+      const MAX_RACERS = 12;
       const racers = new Map();
       let bots = [];
       let gamePhase = 'title'; // 'title' | 'lobby' | 'countdown' | 'racing' | 'cutscene' | 'finished'
@@ -1883,6 +2013,9 @@
         raceSequence++;
         if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
         keyBoost = mouseBoost = padBoost = false;
+        wasBoosting = false;
+        if (tapBoostTimeout) { clearTimeout(tapBoostTimeout); tapBoostTimeout = null; }
+        lastTouchTap = touchTapStart = null;
         setPadBoost(false);
         if (peer) { try { peer.destroy(); } catch (_) {} peer = null; }
         hostConns.clear();
@@ -2158,7 +2291,7 @@
                   return;
                 }
                 if (racers.has(conn.peer)) return;
-                if (racers.size >= 8) {
+                if (racers.size >= MAX_RACERS) {
                   conn.send({ type: 'busy', reason: 'full' });
                   setTimeout(() => conn.close(), 250);
                   return;
