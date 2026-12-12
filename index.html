@@ -735,6 +735,28 @@
       transform: translateX(-50%);
       animation: popIn 0.3s ease-out;
     }
+    #banner.race-go-banner {
+      width: auto;
+      min-width: 150px;
+      padding: 12px 22px;
+      border: 2px solid #fff;
+      background: rgba(7, 6, 10, .94);
+      box-shadow: 5px 5px 0 #3b3542, 0 0 24px rgba(255,255,255,.35);
+      animation: raceGoEnter .24s steps(4, end) both;
+    }
+    #banner.race-go-banner h1 {
+      margin: 0;
+      color: #fff;
+      font-size: clamp(22px, 6vw, 34px);
+      line-height: 1.2;
+      letter-spacing: .06em;
+      -webkit-text-stroke: 1px #17131d;
+      text-shadow: 2px 3px 0 #17131d, -1px -1px 0 #17131d;
+    }
+    @keyframes raceGoEnter {
+      from { opacity: 0; transform: translate(-50%, -42%) scale(.72); }
+      to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    }
     #banner h1 {
       font-size: clamp(15px, 4.5vw, 24px);
       line-height: 1.45;
@@ -2845,7 +2867,8 @@
         gamePhase = 'racing';
         raceStartMs = now;
         bannerEl.style.display = 'block';
-        bannerTitle.style.color = '#08070a';
+        bannerEl.classList.add('race-go-banner');
+        bannerTitle.style.color = '#ffffff';
         bannerTitle.textContent = 'GO!';
         sfxCountdown(true);
       }
@@ -2868,7 +2891,7 @@
           }))
         };
         bannerEl.style.display = 'none';
-        bannerEl.classList.remove('bottom-dock');
+        bannerEl.classList.remove('bottom-dock', 'race-go-banner');
         bannerTitle.style.color = '';
         bannerSub.textContent = '';
         bannerPlayAgainBtn.style.display = 'none';
@@ -3934,10 +3957,10 @@
         if (startFlash) {
           const t = startFlash.elapsed;
           let flashAlpha = 0;
-          if (t >= 0.22 && t < 0.34) flashAlpha = 0.18 * Math.sin(((t - 0.22) / 0.12) * Math.PI);
-          else if (t >= 0.40 && t < 0.55) flashAlpha = 0.32 * Math.sin(((t - 0.40) / 0.15) * Math.PI);
-          else if (t >= 0.55 && t < 0.80) flashAlpha = 1;
-          else if (t >= 0.80 && t < 1.04) flashAlpha = Math.max(0, 1 - (t - 0.80) / 0.24);
+          if (t >= 0.22 && t < 0.34) flashAlpha = 0.2 * Math.sin(((t - 0.22) / 0.12) * Math.PI);
+          else if (t >= 0.40 && t < 0.55) flashAlpha = 0.36 * Math.sin(((t - 0.40) / 0.15) * Math.PI);
+          else if (t >= 0.55 && t < 0.76) flashAlpha = 1;
+          else if (t >= 0.76 && t < 1.04) flashAlpha = Math.max(0, 1 - (t - 0.76) / 0.28);
 
           ctx.save();
           ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -3965,18 +3988,39 @@
               ctx.fillRect(Math.round(px), Math.round(py), 2, 2);
             });
           }
+          if (t < 0.56) {
+            const vignetteAlpha = 0.34 * (1 - t / 0.56);
+            const vignette = ctx.createRadialGradient(vw * 0.5, vh * 0.5, Math.min(vw, vh) * 0.22, vw * 0.5, vh * 0.5, Math.max(vw, vh) * 0.76);
+            vignette.addColorStop(0, 'rgba(0,0,0,0)');
+            vignette.addColorStop(1, `rgba(0,0,0,${vignetteAlpha})`);
+            ctx.fillStyle = vignette;
+            ctx.fillRect(0, 0, vw, vh);
+          }
           if (flashAlpha > 0) {
             ctx.globalAlpha = flashAlpha;
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(0, 0, vw, vh);
           }
+          const waveAge = t - 0.56;
+          if (waveAge > 0 && waveAge < 0.82) {
+            const waveProgress = waveAge / 0.82;
+            const waveRadius = 4 + waveProgress * Math.hypot(vw, vh) * 0.44;
+            const waveOpacity = (1 - waveProgress) * (flashAlpha > 0.55 ? 0.9 : 0.5);
+            ctx.fillStyle = flashAlpha > 0.55
+              ? `rgba(15,12,18,${waveOpacity})`
+              : `rgba(255,255,255,${waveOpacity})`;
+            for (let i = 0; i < 48; i += 2) {
+              const a = i / 48 * Math.PI * 2;
+              ctx.fillRect(Math.round(vw * 0.5 + Math.cos(a) * waveRadius), Math.round(vh * 0.5 + Math.sin(a) * waveRadius), 2, 2);
+            }
+          }
           const burstTime = Math.max(0, t - 0.55);
-          if (burstTime > 0 && burstTime < 0.68) {
+          if (burstTime > 0 && burstTime < 0.82) {
             startFlash.pixels.forEach((pixel) => {
               const reach = pixel.speed * burstTime;
               const px = vw * 0.5 + Math.cos(pixel.angle) * reach;
               const py = vh * 0.5 + Math.sin(pixel.angle) * reach;
-              const opacity = Math.max(0, 1 - burstTime / 0.68);
+              const opacity = Math.max(0, 1 - burstTime / 0.82);
               ctx.fillStyle = `rgba(18,14,22,${opacity})`;
               ctx.fillRect(Math.round(px), Math.round(py), pixel.size, pixel.size);
             });
@@ -4116,7 +4160,7 @@
         if (startFlash) {
           startFlash.elapsed += dt;
           const zoomIn = Math.min(1, startFlash.elapsed / 0.56);
-          const zoomOut = Math.max(0, Math.min(1, (startFlash.elapsed - 0.82) / 0.58));
+          const zoomOut = Math.max(0, Math.min(1, (startFlash.elapsed - 1.04) / 0.58));
           const flashZoom = 1 + 0.12 * (zoomIn - zoomOut);
           camZoom += (flashZoom - camZoom) * (1 - Math.exp(-5 * dt));
 
@@ -4131,18 +4175,19 @@
             camShake = Math.max(camShake, 4.5);
             try { navigator.vibrate?.([18, 28, 34]); } catch (_) {}
           }
-          if (!startFlash.goShown && startFlash.elapsed >= 0.82) {
+          if (!startFlash.goShown && startFlash.elapsed >= 1.05) {
             if (startFlash.waitingForHost && startFlash.hostWaitElapsed < 2.2) {
               startFlash.hostWaitElapsed += dt;
-              startFlash.elapsed = 0.82;
+              startFlash.elapsed = 1.05;
             } else {
               startFlash.waitingForHost = false;
               showRaceGo(now);
               if (mode === 'multi' && isHost) broadcastHost({ type: 'race-go' });
             }
           }
-          if (startFlash.goShown && startFlash.elapsed >= 1.42) {
+          if (startFlash.goShown && startFlash.elapsed >= 1.7) {
             if (startFlash.sequence === raceSequence) bannerEl.style.display = 'none';
+            bannerEl.classList.remove('race-go-banner');
             bannerTitle.style.color = '';
             camZoom = 1;
             startFlash = null;
