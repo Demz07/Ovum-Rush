@@ -2578,17 +2578,13 @@
         target.lineJoin = 'miter';
         target.beginPath();
         if (kind === 'boost') {
-          const drift = Math.sin(time * 3) * size * 0.015;
-          // Slim forward arrow with two short speed marks.
-          target.moveTo(x - size * 0.31 + drift, y);
-          target.lineTo(x + size * 0.08, y);
-          target.moveTo(x - size * 0.10, y - size * 0.23);
-          target.lineTo(x + size * 0.14, y);
-          target.lineTo(x - size * 0.10, y + size * 0.23);
-          target.moveTo(x - size * 0.31, y - size * 0.20);
-          target.lineTo(x - size * 0.18, y - size * 0.20);
-          target.moveTo(x - size * 0.31, y + size * 0.20);
-          target.lineTo(x - size * 0.18, y + size * 0.20);
+          // Two clean forward chevrons read clearly as acceleration at tiny sizes.
+          target.moveTo(x - size * 0.34, y - size * 0.28);
+          target.lineTo(x - size * 0.08, y);
+          target.lineTo(x - size * 0.34, y + size * 0.28);
+          target.moveTo(x - size * 0.06, y - size * 0.28);
+          target.lineTo(x + size * 0.22, y);
+          target.lineTo(x - size * 0.06, y + size * 0.28);
         } else if (kind === 'stun') {
           // A narrow lightning stroke distinguishes stun without a heavy badge.
           target.moveTo(x + size * 0.08, y - size * 0.32);
