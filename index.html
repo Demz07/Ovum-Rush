@@ -1073,6 +1073,153 @@
       .g-btn, .g-btn::before, .g-btn::after, #boostPad, .powerup-button { transition-duration: .01ms !important; }
       .cell-release { animation-duration: .01ms !important; }
     }
+
+    /* Keep the original DOM/actions, but remove the old hard-edged menu panels. */
+    .g-frame {
+      border: 1px solid rgba(240,225,255,.52);
+      border-radius: 30px 36px 28px 34px !important;
+      background:
+        radial-gradient(ellipse at 18% 0%, rgba(255,255,255,.09), transparent 44%),
+        linear-gradient(145deg, rgba(25,18,32,.94), rgba(7,6,10,.94));
+      box-shadow: 0 14px 34px rgba(0,0,0,.38), inset 0 0 24px rgba(221,190,241,.055), 0 0 18px rgba(221,190,241,.09);
+      animation: popIn .3s ease-out;
+    }
+    #modeCard.g-frame,
+    #roomPanel.g-frame {
+      border: 0 !important;
+      border-radius: 0 !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      animation: none;
+    }
+    #modeCard.menu-card {
+      width: min(92vw, 390px);
+      max-width: 390px;
+      padding: 8px 12px;
+      flex-direction: row;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 16px 14px;
+    }
+    #modeCard > .menu-opt {
+      width: auto;
+      min-width: 0;
+      min-height: 56px;
+      padding: 10px 12px;
+      justify-content: center;
+      flex: 1 1 calc(50% - 14px);
+      letter-spacing: .08em;
+    }
+    #modeCard > .menu-opt.primary-opt {
+      flex: 0 0 min(76%, 260px);
+      width: min(76%, 260px);
+      min-height: 68px;
+      margin: 0 auto 2px;
+      font-size: 12px;
+      letter-spacing: .18em;
+    }
+    #modeCard > #joinBox,
+    #modeCard > #statusMsg { flex: 1 0 100%; }
+    #modeCard > #joinBox { align-items: center; }
+    #modeCard > #joinBox .g-input { min-width: 0; }
+    .menu-opt .arrow { display: none !important; }
+
+    .player-badge {
+      border: 1px solid rgba(242,225,255,.58) !important;
+      border-radius: 48% 52% 43% 57% / 54% 45% 55% 46% !important;
+      background: radial-gradient(ellipse at 25% 12%, rgba(255,255,255,.16), transparent 54%), rgba(17,12,22,.84) !important;
+      box-shadow: 0 5px 16px rgba(0,0,0,.28), inset 0 0 12px rgba(233,211,247,.09), 0 0 10px rgba(233,211,247,.1) !important;
+      padding: 7px 12px;
+      transition: transform .18s ease, box-shadow .18s ease;
+    }
+    .player-badge:hover { transform: translateY(-2px) scale(1.025); }
+    .title-tools-menu {
+      min-width: 158px;
+      padding: 8px;
+      gap: 7px;
+      border: 1px solid rgba(239,220,255,.5);
+      border-radius: 20px 24px 18px 22px !important;
+      background: rgba(12,9,16,.88);
+      box-shadow: 0 12px 28px rgba(0,0,0,.4), inset 0 0 15px rgba(226,203,241,.07), 0 0 13px rgba(226,203,241,.08);
+      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: blur(8px);
+    }
+    .progress-track {
+      border: 1px solid rgba(255,230,128,.56);
+      border-radius: 999px !important;
+      background: rgba(24,19,13,.8);
+      overflow: hidden;
+    }
+    .progress-fill { border-radius: inherit !important; }
+
+    #roomPanel.g-frame {
+      width: min(92vw, 390px);
+      max-width: 390px;
+      padding: 4px 8px;
+      gap: 13px;
+    }
+    .room-header {
+      padding: 10px 16px;
+      border: 1px solid rgba(242,225,255,.54);
+      border-radius: 44% 56% 48% 52% / 52% 45% 55% 48% !important;
+      background: radial-gradient(ellipse at 22% 0%, rgba(255,255,255,.12), transparent 58%), rgba(15,11,20,.84);
+      box-shadow: 0 7px 20px rgba(0,0,0,.26), inset 0 0 14px rgba(233,211,247,.07);
+    }
+    .roster-box {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 168px;
+      padding: 3px;
+      border: 0;
+      border-radius: 0 !important;
+      background: transparent;
+    }
+    .roster-row {
+      min-height: 32px;
+      padding: 7px 12px;
+      border: 1px solid rgba(241,226,255,.28);
+      border-bottom: 1px solid rgba(241,226,255,.28) !important;
+      border-radius: 46% 54% 43% 57% / 52% 46% 54% 48% !important;
+      background: radial-gradient(ellipse at 22% 0%, rgba(255,255,255,.09), transparent 60%), rgba(13,10,17,.78);
+      box-shadow: inset 0 0 10px rgba(230,211,244,.045), 0 4px 12px rgba(0,0,0,.2);
+      font-size: 8px;
+    }
+    .roster-row:last-child { border-bottom: 1px solid rgba(241,226,255,.28) !important; }
+    .room-code { text-shadow: 0 0 12px rgba(255,230,128,.36); }
+
+    .hud-pill,
+    .hud-center-stats,
+    .atp-hud {
+      border: 1px solid rgba(240,225,255,.48);
+      border-radius: 25px 30px 22px 28px !important;
+      background: radial-gradient(ellipse at 24% 0%, rgba(255,255,255,.1), transparent 58%), rgba(8,7,11,.82);
+      box-shadow: 0 8px 20px rgba(0,0,0,.3), inset 0 0 15px rgba(225,202,241,.055), 0 0 11px rgba(225,202,241,.07);
+      -webkit-backdrop-filter: blur(5px);
+      backdrop-filter: blur(5px);
+    }
+    .atp-track { border-radius: 999px !important; overflow: hidden; }
+    #banner.g-frame,
+    #renameModal .g-frame {
+      border-color: rgba(244,228,255,.64);
+      border-radius: 32px 38px 28px 36px !important;
+      box-shadow: 0 16px 42px rgba(0,0,0,.46), inset 0 0 22px rgba(225,202,241,.08), 0 0 20px rgba(225,202,241,.12);
+    }
+    .orientation-card {
+      border: 1px solid rgba(244,228,255,.64);
+      border-radius: 34px 40px 30px 36px !important;
+      background: radial-gradient(ellipse at 20% 0%, rgba(255,255,255,.1), transparent 55%), rgba(11,9,15,.94);
+      box-shadow: 0 14px 36px rgba(0,0,0,.45), inset 0 0 20px rgba(225,202,241,.06), 0 0 16px rgba(225,202,241,.1);
+    }
+    @media (max-width: 380px) {
+      #modeCard.menu-card { gap: 12px 10px; padding-inline: 5px; }
+      #modeCard > .menu-opt { min-height: 50px; font-size: 8px; }
+      #modeCard > .menu-opt.primary-opt { min-height: 60px; font-size: 10px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #modeCard > .menu-opt, .player-badge { transition-duration: .01ms !important; }
+    }
   </style>
 </head>
 <body>
