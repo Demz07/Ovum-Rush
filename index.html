@@ -2101,8 +2101,10 @@
           ambientSwarm = [];
           document.body.classList.add('pre-race');
 
-          portalX = Math.max(16, startPos.x - 68);
-          camOffsetX = Math.max(-20, portalX - vw * 0.14);
+          portalX = 52;
+          camOffsetX = 0;
+          cam.x = 0;
+          cam.y = Math.max(-40, Math.min(WORLD_H - vh + 40, startPos.y - vh * 0.5));
           racersRef.forEach((r, idx) => {
             r.slotX = startPos.x + Math.floor(idx / 6) * -16;
             r.slotY = startPos.y + ((idx % 6) - 2.5) * 16;
@@ -2234,8 +2236,8 @@
             });
           }
 
-          const startCamX = Math.max(-20, portalX - vw * 0.14);
-          const endCamX = Math.max(-20, startPos.x - vw * 0.36);
+          const startCamX = 0;
+          const endCamX = Math.max(0, startPos.x - vw * 0.36);
           const targetCamX = elapsed < 0.52
             ? startCamX
             : startCamX + (endCamX - startCamX) * Math.min(1, (elapsed - 0.52) / 1.4);
@@ -3989,7 +3991,7 @@
         if (t >= 3.0 && !cutscene.bannerShown) {
           cutscene.bannerShown = true;
           gamePhase = 'finished';
-          bannerEl.classList.add('bottom-dock');
+          bannerEl.classList.remove('bottom-dock');
           bannerEl.style.display = 'block';
           bannerTitle.textContent = cutscene.didWin ? 'YOU WIN!' : cutscene.winner.name.toUpperCase() + ' WINS!';
           const raceTime = Number.isFinite(cutscene.winner.timeMs) ? `${(cutscene.winner.timeMs / 1000).toFixed(2)}S` : '';
@@ -4066,11 +4068,17 @@
       function getWallPoint(pts, i, yShift, pre) {
         const pt = pts[i];
         let y = pt.y + yShift;
-        if (pre.active && pt.x < pre.portalX + 75) {
-          const pinchZone = Math.exp(-Math.pow((pt.x - pre.portalX) / 28, 2));
-          const maxPinch = Math.max(0, Math.abs(startPos.y - pt.y) - 4);
-          const pinchAmt = Math.min(maxPinch, pinchZone * (32 + pre.squeeze * 2.2));
-          y += (pt.y < startPos.y ? pinchAmt : -pinchAmt);
+        if (pre.active && pt.x < pre.portalX + 95) {
+          const pinchMask = pt.x <= pre.portalX
+            ? 1.0
+            : Math.exp(-Math.pow((pt.x - pre.portalX) / 36, 2));
+          const openness = pre.elapsed < 0.52
+            ? 0.08 - (pre.elapsed / 0.52) * 0.06 + Math.sin(pre.elapsed * 45) * 0.02
+            : Math.min(1, (pre.elapsed - 0.52) / 0.32);
+          const closedAmt = Math.max(0, 1 - openness);
+          const distFromMid = Math.abs(startPos.y - pt.y);
+          const targetPinch = Math.max(0, distFromMid - 3) * pinchMask * closedAmt;
+          y += (pt.y < startPos.y ? targetPinch : -targetPinch);
         }
         return { x: pt.x, y };
       }
@@ -4398,7 +4406,9 @@
 
         const targetCamX = Math.max(-40, Math.min(WORLD_W - vw + 40, focusX - vw * 0.5));
         const targetCamY = Math.max(-40, Math.min(WORLD_H - vh + 40, focusY - vh * 0.5));
-        const camLerp = (gamePhase === 'cutscene' || gamePhase === 'finished') ? 0.1 : 0.16;
+        const camLerp = pre.active
+          ? 1.0
+          : ((gamePhase === 'cutscene' || gamePhase === 'finished') ? 0.1 : 0.16);
         cam.x += (targetCamX - cam.x) * camLerp;
         cam.y += (targetCamY - cam.y) * camLerp;
 
