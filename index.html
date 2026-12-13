@@ -53,6 +53,18 @@
       height: 100dvh;
       pointer-events: none;
     }
+    #preRaceCutsceneCanvas {
+      position: fixed;
+      inset: 0;
+      z-index: 16;
+      display: none;
+      width: 100vw;
+      height: 100dvh;
+      pointer-events: none;
+      touch-action: none;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
 
     /* Minimal Loading Overlay over the real Sperm & Egg canvas */
     .loading-screen {
@@ -969,6 +981,7 @@
 
   <canvas id="game"></canvas>
   <canvas id="labels"></canvas>
+  <canvas id="preRaceCutsceneCanvas" aria-hidden="true"></canvas>
   <div id="titleIntro" aria-hidden="true"><canvas id="titleCanvas"></canvas></div>
   <div class="cinema-bar top"></div>
   <div class="cinema-bar bot"></div>
@@ -1154,6 +1167,7 @@
 
   <div id="audioPool" style="display:none;"></div>
 
+  <script src="pre-race-cutscene.js"></script>
   <script>
     (() => {
       // ==================== RETRO BIO-SYNTH SFX ENGINE ====================
@@ -2608,6 +2622,7 @@
       }
 
       function resetCutsceneState() {
+        PreRaceCutscene.stop();
         document.body.classList.remove('cutscene');
         hudEl.classList.remove('cutscene-hide');
         bannerEl.classList.remove('bottom-dock');
@@ -2628,6 +2643,7 @@
       let raceSequence = 0;
       function leaveToTitle() {
         sfxClick();
+        PreRaceCutscene.stop();
         raceSequence++;
         startFlash = null;
         bannerTitle.style.color = '';
@@ -2923,11 +2939,11 @@
         bannerEl.classList.add('race-go-banner');
         bannerTitle.style.color = 'var(--c-gold)';
         bannerTitle.textContent = 'SWIM!';
-        sfxCountdown(true);
       }
 
       function runCountdown() {
         const sequence = ++raceSequence;
+        PreRaceCutscene.stop();
         gamePhase = 'countdown';
         startFlash = {
           sequence,
@@ -2951,6 +2967,27 @@
         bannerPlayAgainBtn.style.display = 'none';
         bannerMenuBtn.style.display = 'none';
         camShake = 0;
+        const racersForCutscene = Array.from(racers.values())
+          .sort((a, b) => Number(b.id === myId) - Number(a.id === myId))
+          .map(r => r.name);
+        PreRaceCutscene.play({
+          racers: racersForCutscene,
+          callbacks: {
+            onCountdown: (step) => {
+              if (startFlash && startFlash.sequence === sequence) {
+                startFlash.countdownStep = step;
+              }
+            },
+            onGo: () => {
+              if (!startFlash || startFlash.sequence !== sequence || startFlash.goShown) return true;
+              if (startFlash.waitingForHost) return false;
+              startFlash.elapsed = 4.55;
+              showRaceGo(performance.now());
+              if (mode === 'multi' && isHost) broadcastHost({ type: 'race-go' });
+              return true;
+            }
+          }
+        });
       }
 
       startRaceBtn.addEventListener('click', startRaceHost);
@@ -3215,7 +3252,8 @@
             } else if (data.type === 'race-go') {
               if (startFlash && !startFlash.goShown) {
                 startFlash.waitingForHost = false;
-                if (startFlash.elapsed >= 4.55) showRaceGo(performance.now());
+                startFlash.elapsed = Math.max(startFlash.elapsed, 4.55);
+                PreRaceCutscene.resume();
               } else {
                 showRaceGo(performance.now());
               }
@@ -4253,50 +4291,15 @@
         renderMiniAvatars(now / 1000);
 
         if (startFlash) {
-          startFlash.elapsed += dt;
-          const zoomIn = Math.min(1, startFlash.elapsed / 0.52);
-          const zoomOut = Math.max(0, Math.min(1, (startFlash.elapsed - 1.25) / 0.48));
-          const flashZoom = 1 + 0.14 * (zoomIn - zoomOut);
-          camZoom += (flashZoom - camZoom) * (1 - Math.exp(-5 * dt));
-
-          if (!startFlash.pulsePlayed && startFlash.elapsed >= 0.24) {
-            startFlash.pulsePlayed = true;
-            sfxHeartbeat();
-            camShake = Math.max(camShake, 0.9);
-          }
-          if (!startFlash.flashPlayed && startFlash.elapsed >= 0.52) {
-            startFlash.flashPlayed = true;
-            sfxCutsceneFuse();
-            camShake = Math.max(camShake, 4.5);
-            try { navigator.vibrate?.([18, 28, 34]); } catch (_) {}
-          }
-          if (startFlash.countdownStep < 1 && startFlash.elapsed >= 2.55) {
-            startFlash.countdownStep = 1;
-            sfxCountdown(false);
-          }
-          if (startFlash.countdownStep < 2 && startFlash.elapsed >= 3.22) {
-            startFlash.countdownStep = 2;
-            sfxCountdown(false);
-          }
-          if (startFlash.countdownStep < 3 && startFlash.elapsed >= 3.88) {
-            startFlash.countdownStep = 3;
-            sfxCountdown(false);
-          }
-          if (!startFlash.goShown && startFlash.elapsed >= 4.55) {
-            if (startFlash.waitingForHost && startFlash.hostWaitElapsed < 2.2) {
-              startFlash.hostWaitElapsed += dt;
-              startFlash.elapsed = 4.55;
-            } else {
-              startFlash.waitingForHost = false;
-              showRaceGo(now);
-              if (mode === 'multi' && isHost) broadcastHost({ type: 'race-go' });
-            }
+          if (!startFlash.waitingForHost || startFlash.elapsed < 4.55) {
+            startFlash.elapsed = Math.min(4.55, startFlash.elapsed + dt);
           }
           if (startFlash.goShown && startFlash.elapsed >= 5.2) {
             if (startFlash.sequence === raceSequence) bannerEl.style.display = 'none';
             bannerEl.classList.remove('race-go-banner');
             bannerTitle.style.color = '';
             camZoom = 1;
+            PreRaceCutscene.stop();
             startFlash = null;
           }
         }
