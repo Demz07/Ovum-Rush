@@ -113,6 +113,11 @@
       70% { opacity: 1; transform: scale(1.03) translateY(-1px); }
       100% { opacity: 1; transform: scale(1) translateY(0); }
     }
+    @keyframes popInBottom {
+      0% { opacity: 0; transform: translateX(-50%) scale(0.88) translateY(10px); }
+      70% { opacity: 1; transform: translateX(-50%) scale(1.02) translateY(-1px); }
+      100% { opacity: 1; transform: translateX(-50%) scale(1) translateY(0); }
+    }
     @keyframes slamIn {
       0% { opacity: 0; transform: translate(-50%, -50%) scale(1.35); }
       70% { opacity: 1; transform: translate(-50%, -50%) scale(0.96); }
@@ -319,12 +324,27 @@
       background: #000;
       opacity: 0;
       visibility: hidden;
-      transition: opacity 0.65s ease, visibility 0.65s ease;
+      pointer-events: none;
+      transition: opacity 0.45s ease, visibility 0.45s ease;
     }
     #titleIntro.is-active {
       opacity: 1;
       visibility: visible;
+      pointer-events: auto;
+      cursor: pointer;
     }
+    .skip-hint {
+      position: absolute;
+      right: max(14px, env(safe-area-inset-right));
+      bottom: max(14px, env(safe-area-inset-bottom));
+      font-size: 7px;
+      color: rgba(255, 255, 255, 0.55);
+      letter-spacing: 1px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+    .skip-hint.visible { opacity: 1; }
     #titleCanvas {
       display: block;
       width: 100vw;
@@ -758,7 +778,7 @@
       top: auto;
       bottom: max(18px, env(safe-area-inset-bottom));
       transform: translateX(-50%);
-      animation: popIn 0.3s ease-out;
+      animation: popInBottom 0.3s ease-out;
     }
     #banner.race-go-banner {
       width: auto;
@@ -956,7 +976,7 @@
       .menu-card { padding: 9px; gap: 7px; }
       .menu-card > .g-btn { min-height: 36px; padding-top: 6px; padding-bottom: 6px; }
       .controller-controls { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 68px); }
-      .joystick-base { width: clamp(68px, 22vw, 90px); height: clamp(68px, 22vw, 90px); }
+      .joystick-canvas { width: clamp(68px, 22vw, 90px); height: clamp(68px, 22vw, 90px); }
     }
 
     @media (orientation: landscape) and (max-height: 480px) {
@@ -964,7 +984,7 @@
       .title-center { flex-direction: row; justify-content: center; max-width: 720px; gap: 18px; margin: auto 0; }
       .title-center > .menu-card { flex: 1; width: auto; max-width: 390px; }
       .controller-controls { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 58px); }
-      .joystick-base { width: clamp(58px, 20vw, 76px); height: clamp(58px, 20vw, 76px); }
+      .joystick-canvas { width: clamp(58px, 20vw, 76px); height: clamp(58px, 20vw, 76px); }
       #controllerToggleBtn { min-height: 26px; padding: 3px 6px; font-size: 6px; }
     }
   </style>
@@ -990,7 +1010,10 @@
 
   <canvas id="game"></canvas>
   <canvas id="labels"></canvas>
-  <div id="titleIntro" aria-hidden="true"><canvas id="titleCanvas"></canvas></div>
+  <div id="titleIntro" aria-hidden="true">
+    <canvas id="titleCanvas"></canvas>
+    <span id="skipHint" class="skip-hint">TAP / SPACE / ENTER TO SKIP</span>
+  </div>
   <div class="cinema-bar top"></div>
   <div class="cinema-bar bot"></div>
 
@@ -1340,6 +1363,48 @@
 
       const lightCanvas = document.createElement('canvas');
       const lightCtx = lightCanvas.getContext('2d');
+
+      function createGlowSprite(size, stops) {
+        const c = document.createElement('canvas');
+        c.width = size;
+        c.height = size;
+        const gctx = c.getContext('2d');
+        const half = size * 0.5;
+        const grad = gctx.createRadialGradient(half, half, 1, half, half, half);
+        stops.forEach(([offset, color]) => grad.addColorStop(offset, color));
+        gctx.fillStyle = grad;
+        gctx.fillRect(0, 0, size, size);
+        return c;
+      }
+
+      const sprCutout = createGlowSprite(128, [
+        [0, 'rgba(0,0,0,1)'],
+        [0.52, 'rgba(0,0,0,0.55)'],
+        [1, 'rgba(0,0,0,0)']
+      ]);
+      const sprEggAura = createGlowSprite(128, [
+        [0, 'rgba(255,250,225,0.65)'],
+        [0.45, 'rgba(255,240,200,0.18)'],
+        [1, 'rgba(255,240,200,0)']
+      ]);
+      const sprGoldAura = createGlowSprite(128, [
+        [0, 'rgba(255,240,170,0.85)'],
+        [0.45, 'rgba(255,230,128,0.28)'],
+        [1, 'rgba(255,230,128,0)']
+      ]);
+      const sprWhiteAura = createGlowSprite(64, [
+        [0, 'rgba(255,255,255,0.5)'],
+        [0.5, 'rgba(255,255,255,0.1)'],
+        [1, 'rgba(255,255,255,0)']
+      ]);
+
+      function stampSprite(targetCtx, sprite, cx, cy, radius, alpha = 1) {
+        if (radius <= 0.5 || alpha <= 0.01) return;
+        const prevAlpha = targetCtx.globalAlpha;
+        targetCtx.globalAlpha = prevAlpha * alpha;
+        targetCtx.drawImage(sprite, cx - radius, cy - radius, radius * 2, radius * 2);
+        targetCtx.globalAlpha = prevAlpha;
+      }
 
       let PIXEL_SIZE = 3;
       let vw = 0;
@@ -2187,10 +2252,10 @@
             racersRef.forEach((r, idx) => {
               r.alpha = 1;
               const fan = total > 1 ? (idx / (total - 1) - 0.5) : 0;
-              const spread = fan * 0.68 + ((((worldSeed + idx * 379) % 1000) / 1000) - 0.5) * 0.14;
-              const jet = 215 + (idx % 3) * 28;
+              const spread = fan * 0.48 + ((((worldSeed + idx * 379) % 1000) / 1000) - 0.5) * 0.08;
+              const jet = 120 + (idx % 3) * 14;
               r.x = portalX + (idx % 2) * 3;
-              r.y = startPos.y + fan * 8;
+              r.y = startPos.y + fan * 6;
               r.tx = r.x;
               r.ty = r.y;
               r.vx = Math.cos(spread) * jet;
@@ -2207,11 +2272,12 @@
           }
 
           if (released && elapsed < 4.55) {
+            const countdownTension = elapsed >= 2.55 ? 0.34 + ((elapsed - 2.55) / 2.0) * 0.42 : 0.34;
             racersRef.forEach((r) => {
-              if (elapsed < 1.35) {
-                stepPreRaceRacer(r, r.slotX + 24, r.slotY, 1.32, stepDt, false);
+              if (elapsed < 1.25) {
+                stepPreRaceRacer(r, r.slotX + 12, r.slotY, 1.15, stepDt, false);
               } else {
-                stepPreRaceRacer(r, r.slotX, r.slotY, 0.34, stepDt, true);
+                stepPreRaceRacer(r, r.slotX, r.slotY, countdownTension, stepDt, true);
               }
             });
           }
@@ -2914,12 +2980,28 @@
         return out;
       }
 
+      let lastRosterSignature = '';
       function refreshRosterUI() {
         squadCount.textContent = `SQUAD ${racers.size}/${MAX_RACERS}`;
         addBotBtn.disabled = !isHost || racers.size >= MAX_RACERS || bots.length >= 6;
+
+        const list = Array.from(racers.values());
+        const sig = list
+          .map(r => `${r.id}:${r.name}:${r.isHost ? 1 : 0}:${r.isBot ? 1 : 0}:${r.ready ? 1 : 0}`)
+          .join('|') + `#${myId}`;
+
+        if (sig === lastRosterSignature) {
+          const dots = rosterList.querySelectorAll('.px-dot');
+          list.forEach((r, idx) => {
+            if (dots[idx]) dots[idx].classList.toggle('speaking', !!r.speaking);
+          });
+          return;
+        }
+        lastRosterSignature = sig;
+
         const rosterScrollTop = rosterList.scrollTop;
-        rosterList.innerHTML = '';
-        racers.forEach((r) => {
+        const frag = document.createDocumentFragment();
+        list.forEach((r) => {
           const row = document.createElement('div');
           row.className = 'lobby-squad-row';
           const left = document.createElement('span');
@@ -2934,8 +3016,9 @@
           else { right.style.color = r.ready ? '#7dffb3' : '#777777'; right.textContent = r.ready ? 'RDY' : '...'; }
           row.appendChild(left);
           row.appendChild(right);
-          rosterList.appendChild(row);
+          frag.appendChild(row);
         });
+        rosterList.replaceChildren(frag);
         rosterList.scrollTop = rosterScrollTop;
       }
 
@@ -3082,6 +3165,12 @@
         joinBox.style.display = joinBox.style.display === 'none' ? 'flex' : 'none';
         if (joinBox.style.display === 'flex') codeInput.focus();
       });
+      codeInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          joinBtn.click();
+        }
+      });
 
       function placeRacerInLobby(r, idx) {
         const ch = getLobbyChamber();
@@ -3177,12 +3266,18 @@
         target.restore();
       }
 
+      let lastPowerupHudKey = '';
       function updatePowerupHud() {
         const me = racers.get(myId);
         const kind = me?.powerup || null;
+        const isDisabled = !kind || gamePhase !== 'racing' || powerupRequestPending;
+        const hudKey = `${kind || 'empty'}|${isDisabled ? 1 : 0}`;
+        if (hudKey === lastPowerupHudKey) return;
+        lastPowerupHudKey = hudKey;
+
         powerupButton.dataset.kind = kind || 'empty';
         powerupButton.classList.toggle('ready', !!kind);
-        powerupButton.disabled = !kind || gamePhase !== 'racing' || powerupRequestPending;
+        powerupButton.disabled = isDisabled;
         powerupButton.setAttribute('aria-label', kind ? `Use ${kind} power-up` : 'No power-up collected');
         powerupButton.title = kind ? `Tap or press E to use ${kind}` : 'Collect a race power-up';
         powerupLabel.textContent = kind ? `${kind.toUpperCase()} [E]` : 'EMPTY';
@@ -3552,8 +3647,8 @@
                     data.effort >= 0 && data.effort <= 1.5 &&
                     Math.abs(data.phase) < 1e9) {
                   const now = performance.now();
-                  const elapsed = r.lastClientStateAt ? Math.max(0.04, (now - r.lastClientStateAt) / 1000) : 0.04;
-                  const maxStep = 140 * elapsed + 12;
+                  const elapsed = r.lastClientStateAt ? Math.min(0.35, Math.max(0.03, (now - r.lastClientStateAt) / 1000)) : 0.05;
+                  const maxStep = 240 * elapsed + 26;
                   if (r.stunTimer <= 0 && Math.hypot(data.x - r.tx, data.y - r.ty) <= maxStep) {
                     r.tx = data.x;
                     r.ty = data.y;
@@ -3697,7 +3792,26 @@
             }
           });
 
-          clientConn.on('close', () => { if (mode === 'multi') setStatus('DISCONNECTED'); });
+          clientConn.on('close', () => {
+            if (mode !== 'multi') return;
+            setStatus('HOST DISCONNECTED');
+            if (gamePhase === 'countdown' || gamePhase === 'racing') {
+              PreRaceCutscene.stop();
+              startFlash = null;
+              gamePhase = 'finished';
+              cutscene.returnFocusX = cam.x + vw * 0.5;
+              cutscene.returnFocusY = cam.y + vh * 0.5;
+              cutscene.bannerShown = true;
+              hudEl.classList.add('cutscene-hide');
+              bannerEl.classList.remove('bottom-dock', 'race-go-banner');
+              bannerEl.style.display = 'block';
+              bannerTitle.style.color = 'var(--c-red)';
+              bannerTitle.textContent = 'DISCONNECTED';
+              bannerSub.textContent = 'HOST LEFT THE CHAMBER';
+              bannerPlayAgainBtn.style.display = 'none';
+              bannerMenuBtn.style.display = 'inline-flex';
+            }
+          });
         });
 
         peer.on('error', (err) => {
@@ -3880,28 +3994,25 @@
       function stepCutscene(dt) {
         cutscene.time += dt;
         const t = cutscene.time;
+        const motionDt = t < 0.09 ? dt * 0.15 : dt;
 
-        // Zoom in on the win, then pull back toward the player's race position.
-        const returnProgress = Math.max(0, Math.min(1, (t - 2.05) / 0.75));
-        const targetZoom = t < 2.05 ? 1.85 : 1.85 - returnProgress * 0.85;
-        camZoom += (targetZoom - camZoom) * (1 - Math.exp(-3.5 * dt));
+        const settleProg = Math.max(0, Math.min(1, (t - 2.15) / 0.75));
+        const targetZoom = t < 2.15 ? 2.05 : 2.05 - settleProg * 0.6;
+        camZoom += (targetZoom - camZoom) * (1 - Math.exp(-3.8 * dt));
 
-        // Animate winning sperm burrowing into the egg core & absorbing
         const winRacer = racers.get(cutscene.winner.id);
         if (winRacer) {
           const ang = cutscene.entryAngle;
           if (t < 1.15) {
-            // Burrow from membrane toward nucleus
             const prog = Math.min(1, t / 1.15);
             const distFromCenter = eggCell.r * (1.0 - prog * 0.85);
             winRacer.x = eggCell.x - Math.cos(ang) * distFromCenter;
             winRacer.y = eggCell.y - Math.sin(ang) * distFromCenter;
             winRacer.angle = ang;
             winRacer.effort = 1.1 - prog * 0.7;
-            winRacer.phase += (24 - prog * 14) * dt;
-            updateSpine(winRacer, dt);
+            winRacer.phase += (26 - prog * 14) * motionDt;
+            updateSpine(winRacer, motionDt);
           } else {
-            // Dissolve/absorb smoothly inside the egg
             winRacer.alpha = Math.max(0, 1 - (t - 1.15) / 0.55);
             winRacer.x += (eggCell.x - winRacer.x) * 4 * dt;
             winRacer.y += (eggCell.y - winRacer.y) * 4 * dt;
@@ -3909,20 +4020,20 @@
           }
         }
 
-        // Rivals stay where the race ended and fade out there after the winner's egg entry.
         cutscene.losers.forEach((loser) => {
           const r = racers.get(loser.id);
           if (!r) return;
           r.x = loser.fromX;
           r.y = loser.fromY;
-          if (t >= 1.65) {
-            const deathProgress = Math.min(1, (t - 1.65) / 0.62);
+          if (t >= 1.55) {
+            const deathProgress = Math.min(1, (t - 1.55) / 0.62);
             r.alpha = Math.max(0, 1 - deathProgress);
             r.angle = loser.startAngle + deathProgress * Math.PI * 0.6;
           }
           updateSpine(r, dt);
         });
-        if (t >= 1.65 && !cutscene.othersFading) {
+
+        if (t >= 1.55 && !cutscene.othersFading) {
           cutscene.othersFading = true;
           cutscene.losers.forEach((loser) => {
             for (let i = 0; i < 12; i++) {
@@ -3939,20 +4050,18 @@
           });
         }
 
-        // Cortical membrane shockwave at t = 0.7s
         if (t >= 0.7 && !cutscene.ringTriggered) {
           cutscene.ringTriggered = true;
           sfxCutsceneFuse();
           camShake = 2.6;
-          shockwaves.push({ x: eggCell.x, y: eggCell.y, r: eggCell.r, maxR: 72, alpha: 1 });
+          shockwaves.push({ x: eggCell.x, y: eggCell.y, r: eggCell.r, maxR: 78, alpha: 1 });
         }
 
-        // Nuclear fusion burst at t = 1.45s
         if (t >= 1.45 && !cutscene.fused) {
           cutscene.fused = true;
           sfxWin();
-          camShake = 4.2;
-          shockwaves.push({ x: eggCell.x, y: eggCell.y, r: 4, maxR: 95, alpha: 1 });
+          camShake = 4.6;
+          shockwaves.push({ x: eggCell.x, y: eggCell.y, r: 4, maxR: 105, alpha: 1 });
           for (let i = 0; i < 55; i++) {
             const a = Math.random() * Math.PI * 2;
             const sp = 25 + Math.random() * 105;
@@ -3961,17 +4070,19 @@
               y: eggCell.y,
               vx: Math.cos(a) * sp,
               vy: Math.sin(a) * sp,
-              life: 0.9 + Math.random() * 0.8
+              life: 0.9 + Math.random() * 0.8,
+              color: i % 3 === 0 ? '#ffe680' : '#ffffff'
             });
           }
         }
 
-        // Show the result only after the camera has returned to the winner's race position.
-        if (t >= 3.0 && !cutscene.bannerShown) {
+        if (t >= 2.75 && !cutscene.bannerShown) {
           cutscene.bannerShown = true;
           gamePhase = 'finished';
-          bannerEl.classList.remove('bottom-dock');
+          bannerEl.classList.remove('race-go-banner');
+          bannerEl.classList.add('bottom-dock');
           bannerEl.style.display = 'block';
+          bannerTitle.style.color = cutscene.didWin ? '#ffe680' : '#ffffff';
           bannerTitle.textContent = cutscene.didWin ? 'YOU WIN!' : cutscene.winner.name.toUpperCase() + ' WINS!';
           const raceTime = Number.isFinite(cutscene.winner.timeMs) ? `${(cutscene.winner.timeMs / 1000).toFixed(2)}S` : '';
           const bestLabel = cutscene.newBest ? ' · NEW BEST!' : '';
@@ -4037,9 +4148,10 @@
         const rCeil = Math.ceil(radius);
         const r2 = radius * radius;
         for (let dy = -rCeil; dy <= rCeil; dy++) {
-          for (let dx = -rCeil; dx <= rCeil; dx++) {
-            if (dx * dx + dy * dy <= r2) ctx.fillRect(px + dx, py + dy, 1, 1);
-          }
+          const rem = r2 - dy * dy;
+          if (rem < 0) continue;
+          const span = Math.floor(Math.sqrt(rem));
+          ctx.fillRect(px - span, py + dy, span * 2 + 1, 1);
         }
       }
 
@@ -4170,7 +4282,8 @@
         ctx.fillStyle = '#3d222f';
         for (let i = 0; i < fluidMotes.length; i++) {
           const m = fluidMotes[i];
-          const mx = m.x + Math.sin(time + m.phase) * 2 - camX;
+          const driftX = (m.x + time * 5 + Math.sin(time + m.phase) * 2) % WORLD_W;
+          const mx = driftX - camX;
           const my = m.y + Math.cos(time * 0.8 + m.phase) * 2 - camY;
           if (mx >= -10 && mx < vw + 10 && my >= -10 && my < vh + 10) {
             ctx.fillRect(Math.round(mx), Math.round(my), 1, 1);
@@ -4237,6 +4350,8 @@
           });
         }
 
+        let lastTailX = 999999;
+        let lastTailY = 999999;
         for (let i = 0; i < pts.length - 1; i++) {
           const p0 = pts[i];
           const p1 = pts[i + 1];
@@ -4248,10 +4363,29 @@
             const u = (i + f) / (pts.length - 1);
             const x = p0.x + (p1.x - p0.x) * f;
             const y = p0.y + (p1.y - p0.y) * f;
-            let radius = 0.5;
-            if (u < 0.18) radius = 1.05 - (u / 0.18) * 0.55;
-            plotDisk(x, y, radius);
+            const radius = u < 0.18 ? 1.05 - (u / 0.18) * 0.55 : 0.5;
+            if (radius <= 0.6) {
+              const rx = Math.round(x);
+              const ry = Math.round(y);
+              if (rx !== lastTailX || ry !== lastTailY) {
+                ctx.fillRect(rx, ry, 1, 1);
+                lastTailX = rx;
+                lastTailY = ry;
+              }
+            } else {
+              plotDisk(x, y, radius);
+            }
           }
+        }
+
+        if (racer.slipstream && racer.alpha > 0.5) {
+          ctx.fillStyle = 'rgba(255, 230, 128, 0.55)';
+          const backX = sx - Math.cos(racer.angle) * 6;
+          const backY = sy - Math.sin(racer.angle) * 6;
+          const perpX = -Math.sin(racer.angle) * 3.5;
+          const perpY = Math.cos(racer.angle) * 3.5;
+          ctx.fillRect(Math.round(backX + perpX), Math.round(backY + perpY), 1, 1);
+          ctx.fillRect(Math.round(backX - perpX), Math.round(backY - perpY), 1, 1);
         }
         ctx.restore();
       }
@@ -4278,17 +4412,26 @@
           ctx.fillRect(Math.round(rx), Math.round(ry), 1, 1);
         }
 
+        if (isCut) {
+          ctx.fillStyle = cutscene.ringTriggered ? 'rgba(255,230,128,0.65)' : 'rgba(255,248,225,0.38)';
+          for (let i = 0; i < 12; i++) {
+            const a = (i / 12) * Math.PI * 2 + time * 0.5;
+            const ciliaR = outerR + 4 + Math.sin(time * 3 + i) * 0.8;
+            ctx.fillRect(Math.round(ex + Math.cos(a) * ciliaR), Math.round(ey + Math.sin(a) * ciliaR), 1, 1);
+          }
+        }
         ctx.fillStyle = cutscene.fused ? '#fff4cc' : '#fff9e6';
         plotDisk(ex, ey, outerR - 1);
 
-        // Inner nucleus animation during cutscene fusion
+        // Egg and sperm pronuclei spiral together before fusion.
         ctx.fillStyle = '#ffffff';
         if (isCut && !cutscene.fused) {
-          const prog = Math.min(1, Math.max(0, (cutscene.time - 0.5) / 0.95));
-          const sep = 5.5 * (1 - prog);
-          const spin = prog * 4.5 + cutscene.entryAngle;
+          const prog = Math.min(1, Math.max(0, (cutscene.time - 0.45) / 1.0));
+          const sep = 6.2 * (1 - prog * prog);
+          const spin = prog * 5.4 + cutscene.entryAngle;
           plotDisk(ex + Math.cos(spin) * sep, ey + Math.sin(spin) * sep, 5.2);
-          plotDisk(ex - Math.cos(spin) * sep, ey - Math.sin(spin) * sep, 3.2);
+          ctx.fillStyle = '#ffe680';
+          plotDisk(ex - Math.cos(spin) * sep, ey - Math.sin(spin) * sep, 3.4);
         } else {
           const nucR = cutscene.fused ? 8.2 + pulse * 0.5 : 6.2 + pulse * 0.3;
           plotDisk(ex + Math.cos(time * 1.1) * 1.5, ey + Math.sin(time * 1.1) * 1.5, nucR);
@@ -4303,28 +4446,9 @@
         ctx.fillStyle = '#000000';
         ctx.fillRect(0, 0, vw, vh);
 
-        // Simple bioluminescent glow for only the loading egg cell and main sperm
         ctx.globalCompositeOperation = 'lighter';
-
-        const eggAuraR = 64 + Math.sin(time * 2.8) * 6;
-        const ag = ctx.createRadialGradient(eggX, eggY, 4, eggX, eggY, eggAuraR);
-        ag.addColorStop(0, 'rgba(255, 250, 225, 0.55)');
-        ag.addColorStop(0.45, 'rgba(255, 240, 200, 0.16)');
-        ag.addColorStop(1, 'rgba(255, 240, 200, 0)');
-        ctx.fillStyle = ag;
-        ctx.beginPath();
-        ctx.arc(eggX, eggY, eggAuraR, 0, Math.PI * 2);
-        ctx.fill();
-
-        const sg = ctx.createRadialGradient(loadingSperm.x, loadingSperm.y, 1, loadingSperm.x, loadingSperm.y, 28);
-        sg.addColorStop(0, 'rgba(255, 255, 255, 0.38)');
-        sg.addColorStop(0.5, 'rgba(255, 255, 255, 0.08)');
-        sg.addColorStop(1, 'rgba(255, 255, 255, 0)');
-        ctx.fillStyle = sg;
-        ctx.beginPath();
-        ctx.arc(loadingSperm.x, loadingSperm.y, 28, 0, Math.PI * 2);
-        ctx.fill();
-
+        stampSprite(ctx, sprEggAura, eggX, eggY, 64 + Math.sin(time * 2.8) * 6, 0.9);
+        stampSprite(ctx, sprWhiteAura, loadingSperm.x, loadingSperm.y, 28, 0.78);
         ctx.globalCompositeOperation = 'source-over';
 
         drawEggCell(0, 0, time, loadEgg);
@@ -4338,12 +4462,7 @@
           const x = pickup.x - camX;
           const y = pickup.y - camY + Math.sin(time * 3.2 + pickup.phase) * 2;
           if (x < -40 || x > vw + 40 || y < -40 || y > vh + 40) continue;
-          const color = 'rgba(255,255,255,.28)';
-          const glow = ctx.createRadialGradient(x, y, 1, x, y, 24);
-          glow.addColorStop(0, color);
-          glow.addColorStop(1, 'rgba(0,0,0,0)');
-          ctx.fillStyle = glow;
-          ctx.beginPath(); ctx.arc(x, y, 24, 0, Math.PI * 2); ctx.fill();
+          stampSprite(ctx, sprWhiteAura, x, y, 24, 0.56);
           drawProceduralPowerIcon(ctx, x, y, 17, pickup.type, time + pickup.phase);
         }
       }
@@ -4362,12 +4481,8 @@
           focusX = pre.camX + vw * 0.5;
           focusY = startPos.y;
         } else if (gamePhase === 'cutscene' || gamePhase === 'finished') {
-          const returnProgress = gamePhase === 'finished'
-            ? 1
-            : Math.max(0, Math.min(1, (cutscene.time - 2.05) / 0.75));
-          const returnEase = 1 - Math.pow(1 - returnProgress, 3);
-          focusX = eggCell.x + (cutscene.returnFocusX - eggCell.x) * returnEase;
-          focusY = eggCell.y + (cutscene.returnFocusY - eggCell.y) * returnEase;
+          focusX = eggCell.x;
+          focusY = eggCell.y + (cutscene.bannerShown ? 22 : 0);
         } else if (me) {
           focusX = me.x + me.vx * 0.16;
           focusY = me.y + me.vy * 0.16;
@@ -4420,53 +4535,20 @@
         const ex = eggCell.x - camX;
         const ey = eggCell.y - camY;
         const eggLightR = (cutscene.fused ? 155 : 112) + Math.sin(time * 2.8) * 10;
-        const eg = lightCtx.createRadialGradient(ex, ey, 6, ex, ey, eggLightR);
-        eg.addColorStop(0, 'rgba(0,0,0,1)');
-        eg.addColorStop(0.55, 'rgba(0,0,0,0.6)');
-        eg.addColorStop(1, 'rgba(0,0,0,0)');
-        lightCtx.fillStyle = eg;
-        lightCtx.beginPath();
-        lightCtx.arc(ex, ey, eggLightR, 0, Math.PI * 2);
-        lightCtx.fill();
+        stampSprite(lightCtx, sprCutout, ex, ey, eggLightR, 1);
 
         for (const pickup of powerUps) {
           if (!pickup.active) continue;
-          const px = pickup.x - camX;
-          const py = pickup.y - camY;
-          const pickupGlow = lightCtx.createRadialGradient(px, py, 2, px, py, 34);
-          pickupGlow.addColorStop(0, 'rgba(0,0,0,.9)');
-          pickupGlow.addColorStop(1, 'rgba(0,0,0,0)');
-          lightCtx.fillStyle = pickupGlow;
-          lightCtx.beginPath(); lightCtx.arc(px, py, 34, 0, Math.PI * 2); lightCtx.fill();
+          stampSprite(lightCtx, sprCutout, pickup.x - camX, pickup.y - camY, 34, 0.92);
         }
-
         if (pre.portalGlow > 2) {
-          const px = pre.portalX - camX;
-          const py = startPos.y - camY;
-          const pg = lightCtx.createRadialGradient(px, py, 2, px, py, pre.portalGlow);
-          pg.addColorStop(0, 'rgba(0,0,0,1)');
-          pg.addColorStop(0.55, 'rgba(0,0,0,0.55)');
-          pg.addColorStop(1, 'rgba(0,0,0,0)');
-          lightCtx.fillStyle = pg;
-          lightCtx.beginPath();
-          lightCtx.arc(px, py, pre.portalGlow, 0, Math.PI * 2);
-          lightCtx.fill();
+          stampSprite(lightCtx, sprCutout, pre.portalX - camX, startPos.y - camY, pre.portalGlow, 1);
         }
-
         for (let i = 0; i < renderSperms.length; i++) {
           const r = renderSperms[i];
           if (r.alpha <= 0.05) continue;
-          const rx = r.x - camX;
-          const ry = r.y - camY;
           const bodyLightR = r.stunTimer > 0 ? 38 : (r.powerBoostTimer > 0 ? 78 : (r.boosting ? 58 : 50));
-          const rg = lightCtx.createRadialGradient(rx, ry, 3, rx, ry, bodyLightR);
-          rg.addColorStop(0, `rgba(0,0,0,${r.alpha})`);
-          rg.addColorStop(0.5, `rgba(0,0,0,${0.5 * r.alpha})`);
-          rg.addColorStop(1, 'rgba(0,0,0,0)');
-          lightCtx.fillStyle = rg;
-          lightCtx.beginPath();
-          lightCtx.arc(rx, ry, bodyLightR, 0, Math.PI * 2);
-          lightCtx.fill();
+          stampSprite(lightCtx, sprCutout, r.x - camX, r.y - camY, bodyLightR, r.alpha);
         }
         lightCtx.restore();
 
@@ -4480,42 +4562,17 @@
 
         ctx.globalCompositeOperation = 'lighter';
         if (pre.portalGlow > 2) {
-          const px = pre.portalX - camX;
-          const py = startPos.y - camY;
-          const pGlow = ctx.createRadialGradient(px, py, 2, px, py, pre.portalGlow);
-          pGlow.addColorStop(0, 'rgba(255, 255, 255, 0.78)');
-          pGlow.addColorStop(0.5, 'rgba(255, 230, 128, 0.28)');
-          pGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-          ctx.fillStyle = pGlow;
-          ctx.beginPath();
-          ctx.arc(px, py, pre.portalGlow, 0, Math.PI * 2);
-          ctx.fill();
+          stampSprite(ctx, sprGoldAura, pre.portalX - camX, startPos.y - camY, pre.portalGlow, 0.95);
         }
         const eggAuraR = (cutscene.fused ? 105 : 68) + Math.sin(time * 2.8) * 6;
-        const ag = ctx.createRadialGradient(ex, ey, 4, ex, ey, eggAuraR);
-        ag.addColorStop(0, cutscene.fused ? 'rgba(255, 240, 170, 0.85)' : 'rgba(255, 250, 225, 0.55)');
-        ag.addColorStop(0.45, 'rgba(255, 240, 200, 0.18)');
-        ag.addColorStop(1, 'rgba(255, 240, 200, 0)');
-        ctx.fillStyle = ag;
-        ctx.beginPath();
-        ctx.arc(ex, ey, eggAuraR, 0, Math.PI * 2);
-        ctx.fill();
+        stampSprite(ctx, cutscene.fused ? sprGoldAura : sprEggAura, ex, ey, eggAuraR, 1);
 
         for (let i = 0; i < renderSperms.length; i++) {
           const r = renderSperms[i];
           if (r.alpha <= 0.05) continue;
-          const rx = r.x - camX;
-          const ry = r.y - camY;
           const auraR = r.stunTimer > 0 ? 27 : (r.powerBoostTimer > 0 ? 44 : (r.boosting ? 32 : 24));
-          const glowRgb = '255,255,255';
-          const sg = ctx.createRadialGradient(rx, ry, 1, rx, ry, auraR);
-          sg.addColorStop(0, `rgba(${glowRgb}, ${(r.stunTimer > 0 ? 0.62 : (r.powerBoostTimer > 0 ? 0.58 : (r.boosting ? 0.52 : 0.34))) * r.alpha})`);
-          sg.addColorStop(0.5, `rgba(${glowRgb}, ${0.08 * r.alpha})`);
-          sg.addColorStop(1, 'rgba(255, 255, 255, 0)');
-          ctx.fillStyle = sg;
-          ctx.beginPath();
-          ctx.arc(rx, ry, auraR, 0, Math.PI * 2);
-          ctx.fill();
+          const intensity = r.stunTimer > 0 ? 1.0 : (r.powerBoostTimer > 0 ? 1.0 : (r.boosting ? 0.95 : 0.65));
+          stampSprite(ctx, r.powerBoostTimer > 0 ? sprGoldAura : sprWhiteAura, r.x - camX, r.y - camY, auraR, intensity * r.alpha);
         }
 
         ctx.globalCompositeOperation = 'source-over';
@@ -4562,6 +4619,15 @@
           drawSpermPixels(racer, camX, camY);
           if (racer.stunTimer > 0) {
             drawProceduralPowerIcon(ctx, racer.x - camX, racer.y - camY - 13, 11, 'stun', time, false);
+            ctx.fillStyle = '#80e5ff';
+            for (let s = 0; s < 3; s++) {
+              const a = time * 18 + s * 2.1;
+              ctx.fillRect(
+                Math.round(racer.x - camX + Math.cos(a) * 7),
+                Math.round(racer.y - camY + Math.sin(a) * 5),
+                1, 1
+              );
+            }
           }
         }
         ctx.restore();
@@ -4627,14 +4693,15 @@
               ? (t < 3.22 ? '3' : t < 3.88 ? '2' : '1')
               : '';
           if (countdownLabel) {
+            const stepAge = t < 3.22 ? (t - 2.55) : t < 3.88 ? (t - 3.22) : (t - 3.88);
+            const slam = 1 + Math.max(0, 1 - stepAge * 4.5) * 0.42;
             const fontSize = Math.max(16, Math.min(28, Math.round(vh * 0.13)));
-            const pulse = 1 + Math.sin(t * 9) * 0.035;
             ctx.translate(vw * 0.5, vh * 0.24);
-            ctx.scale(pulse, pulse);
+            ctx.scale(slam, slam);
             ctx.font = `${fontSize}px "Press Start 2P", monospace`;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillStyle = '#ffffff';
+            ctx.fillStyle = countdownLabel === '1' ? '#ffe680' : '#ffffff';
             ctx.shadowColor = 'rgba(255, 230, 128, 0.82)';
             ctx.shadowBlur = 6;
             ctx.fillText(countdownLabel, 0, 0);
@@ -4684,6 +4751,7 @@
       const titleIntro = document.getElementById('titleIntro');
       const titleCutscene = (() => {
         const canvas = document.getElementById('titleCanvas');
+        const skipHintEl = document.getElementById('skipHint');
         const ctx = canvas.getContext('2d', { alpha: false });
         const lightCanvas = document.createElement('canvas');
         const lightCtx = lightCanvas.getContext('2d');
@@ -4715,7 +4783,7 @@
           if(s.effort>.92&&Math.random()<.3)state.particles.push({x:s.anchorX,y:s.anchorY,vx:-Math.cos(s.angle)*18+(Math.random()-.5)*12,vy:-Math.sin(s.angle)*18+(Math.random()-.5)*12,life:.4,color:PAL.white});
         }
         function stepCutscene(dt){
-          state.time+=dt;const t=state.time;state.barH+=(Math.min(t<5?18:10,h*(t<5?.09:.05))-state.barH)*(1-Math.exp(-3.5*dt));state.shake=Math.max(0,state.shake-dt*7);const hero=state.sperms[0];
+          state.time+=dt;const t=state.time;if(t>.45&&skipHintEl)skipHintEl.classList.add('visible');state.barH+=(Math.min(t<5?18:10,h*(t<5?.09:.05))-state.barH)*(1-Math.exp(-3.5*dt));state.shake=Math.max(0,state.shake-dt*7);const hero=state.sperms[0];
           for(let i=0;i<state.sperms.length;i++){const s=state.sperms[i];let tx,ty,effort;if(t<2.95){const weave=Math.sin(t*2.8+i*1.1)*(h*.14),prog=Math.min(1,t/2.85);tx=(state.egg.x-16)*prog+(i===0?25:-i*14);ty=state.egg.y+(1-prog)*(h*.18)+weave*(1-prog*.65);effort=t>1.7?1.12:.72;}else if(t<3.6&&s.hero){tx=state.egg.x+14;ty=state.egg.y+8;effort=1.2;}else{const a=t*(.72+(i%3)*.14)+i*1.15;tx=state.egg.x+Math.cos(a)*w*(.28+(i%2)*.11);ty=h*.5+Math.sin(a*1.25)*h*(.24+(i%3)*.05);effort=.68;}stepSperm(s,tx,ty,effort,dt);}
           const chamberX=state.egg.x-w*.5,desired=t<3&&hero?Math.max(0,Math.min(chamberX,hero.x-w*.42)):chamberX;state.camX+=(desired-state.camX)*(1-Math.exp(-3.4*dt));
           if(t>=3.05&&!state.pulseFired){state.pulseFired=true;state.titleAt=t;state.shake=2.6;state.shockwaves.push({x:state.egg.x,y:state.egg.y,r:state.egg.r,maxR:Math.max(w,h)*.85,alpha:1});for(let i=0;i<38;i++){const a=Math.random()*Math.PI*2,sp=22+Math.random()*82;state.particles.push({x:state.egg.x,y:state.egg.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:.65+Math.random()*.55,color:i%3===0?PAL.gold:PAL.white});}}
@@ -4732,14 +4800,15 @@
         function drawSperm(s,camX){const sx=s.x-camX,sy=s.y;if(sx< -50||sx>w+50)return;const ca=Math.cos(-s.visual),sa=Math.sin(-s.visual),recoil=Math.sin(-s.phase+.45)*.3,hx=sx-Math.sin(s.visual)*recoil,hy=sy+Math.cos(s.visual)*recoil;ctx.fillStyle=PAL.white;for(let py=Math.floor(hy-5);py<=Math.ceil(hy+5);py++)for(let px=Math.floor(hx-5);px<=Math.ceil(hx+5);px++){const dx=px-hx,dy=py-hy,lx=dx*ca-dy*sa,ly=dx*sa+dy*ca,nx=lx/3.8;if(nx< -1||nx>1)continue;const ny=ly/(2.4*(1-.16*nx));if(nx*nx+ny*ny<=1)ctx.fillRect(px,py,1,1);}const pts=[{x:s.anchorX-camX,y:s.anchorY}];for(let i=0;i<s.spine.length;i++){const n=s.spine[i],p=i===0?{x:s.anchorX,y:s.anchorY}:s.spine[i-1];let tx=n.x-p.x,ty=n.y-p.y,len=Math.hypot(tx,ty)||1;tx/=len;ty/=len;const u=(i+1)/s.spine.length,wave=Math.sin(u*9-s.phase)*(2.3+s.effort*2)*Math.pow(u,1.18);pts.push({x:n.x-camX-ty*wave,y:n.y+tx*wave});}for(let i=0;i<pts.length-1;i++){const p=pts[i],q=pts[i+1],steps=Math.max(2,Math.ceil(Math.hypot(q.x-p.x,q.y-p.y)*3));for(let k=0;k<=steps;k++){const f=k/steps,u=(i+f)/(pts.length-1);disk(p.x+(q.x-p.x)*f,p.y+(q.y-p.y)*f,u<.18?1-(u/.18)*.5:.5,PAL.white);}}}
         function drawEgg(camX,time){const x=state.egg.x-camX,y=state.egg.y;if(x< -80||x>w+80)return;const flare=state.pulseFired?Math.max(0,1-(time-state.titleAt)*1.1):0,pulse=Math.sin(time*2.8)*1.1+flare*2.2,r=state.egg.r+pulse;ctx.fillStyle=flare>.2?PAL.gold:'rgba(255,248,225,.5)';for(let i=0;i<42;i++){const a=i/42*Math.PI*2+time*.38,wo=Math.sin(a*6+time*2)*.7;ctx.fillRect(Math.round(x+Math.cos(a)*(r+3+wo)),Math.round(y+Math.sin(a)*(r+3+wo)),1,1);}disk(x,y,r-1,flare>.2?PAL.seal:PAL.egg);disk(x+Math.cos(time*1.2)*1.5,y+Math.sin(time*1.2)*1.5,5.4+pulse*.3,PAL.white);}
         function drawWordmark(camX,time){if(!state.pulseFired)return;const block=w<240?2:3,lw=5*block,lh=7*block,gap=2*block,lineGap=3*block,lineW=4*lw+3*gap,sx=Math.round((w-lineW)*.5),top=Math.round(h*.49),originX=state.egg.x-camX,originY=state.egg.y;['OVUM','RUSH'].forEach((word,row)=>Array.from(word).forEach((ch,col)=>{const glyph=GLYPHS[ch],bob=Math.round(Math.sin(time*2.8+(row*4+col)*.6)*1.2),gx=sx+col*(lw+gap),gy=top+row*(lh+lineGap)+bob;for(let r=0;r<7;r++)for(let c=0;c<5;c++){if(glyph[r][c]!=='1')continue;const x=gx+c*block,y=gy+r*block,d=Math.hypot(x-originX,y-originY);if(d>state.waveR)continue;const front=d>state.waveR-16;ctx.fillStyle=front?PAL.goldDark:PAL.shadow;ctx.fillRect(x,y+block,block,block);ctx.fillStyle=front?PAL.gold:PAL.white;ctx.fillRect(x,y,block,block);}}));}
-        function punch(x,y,r){if(x+r<0||x-r>w)return;const g=lightCtx.createRadialGradient(x,y,3,x,y,r);g.addColorStop(0,'rgba(0,0,0,1)');g.addColorStop(.55,'rgba(0,0,0,.55)');g.addColorStop(1,'rgba(0,0,0,0)');lightCtx.fillStyle=g;lightCtx.beginPath();lightCtx.arc(x,y,r,0,Math.PI*2);lightCtx.fill();}
+        function punch(x,y,r){if(x+r<0||x-r>w)return;stampSprite(lightCtx,sprCutout,x,y,r,1);}
         function render(now){if(!active)return;const dt=Math.min((now-(last||now))/1000,.05);last=now;stepCutscene(dt);const time=state.time,sx=state.shake>.05?(Math.random()-.5)*state.shake*2:0,sy=state.shake>.05?(Math.random()-.5)*state.shake*2:0,camX=state.camX+sx;ctx.fillStyle=PAL.void;ctx.fillRect(0,0,w,h);ctx.save();ctx.translate(0,sy);drawBackdrop(camX,time);
           lightCtx.globalCompositeOperation='source-over';lightCtx.fillStyle=PAL.void;lightCtx.fillRect(0,0,w,h);lightCtx.globalCompositeOperation='destination-out';const ex=state.egg.x-camX;punch(ex,state.egg.y,92+Math.sin(time*2.8)*7);if(state.pulseFired)punch(w*.5,h*.58,Math.min(82,state.waveR*.75));for(const s of state.sperms)punch(s.x-camX,s.y,44);ctx.drawImage(lightCanvas,0,0);
-          ctx.globalCompositeOperation='lighter';if(ex> -90&&ex<w+90){const glow=ctx.createRadialGradient(ex,state.egg.y,4,ex,state.egg.y,64);glow.addColorStop(0,'rgba(255,250,225,.55)');glow.addColorStop(.45,'rgba(255,240,200,.16)');glow.addColorStop(1,'rgba(255,240,200,0)');ctx.fillStyle=glow;ctx.beginPath();ctx.arc(ex,state.egg.y,64,0,Math.PI*2);ctx.fill();}for(const s of state.sperms){const x=s.x-camX;if(x< -40||x>w+40)continue;const g=ctx.createRadialGradient(x,s.y,1,x,s.y,24);g.addColorStop(0,'rgba(255,255,255,.36)');g.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,s.y,24,0,Math.PI*2);ctx.fill();}ctx.globalCompositeOperation='source-over';
+          ctx.globalCompositeOperation='lighter';if(ex> -90&&ex<w+90)stampSprite(ctx,sprEggAura,ex,state.egg.y,64,.85);for(const s of state.sperms){const x=s.x-camX;if(x< -40||x>w+40)continue;stampSprite(ctx,sprWhiteAura,x,s.y,24,.72);}ctx.globalCompositeOperation='source-over';
           for(const sw of state.shockwaves){ctx.strokeStyle=`rgba(255,230,128,${sw.alpha})`;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(Math.round(sw.x-camX),Math.round(sw.y),Math.round(sw.r),0,Math.PI*2);ctx.stroke();}drawEgg(camX,time);drawWordmark(camX,time);for(const s of state.sperms)drawSperm(s,camX);for(const p of state.particles){ctx.fillStyle=p.color;ctx.fillRect(Math.round(p.x-camX),Math.round(p.y),1,1);}ctx.restore();if(state.barH>.5){const bh=Math.round(state.barH);ctx.fillStyle=PAL.void;ctx.fillRect(0,0,w,bh);ctx.fillRect(0,h-bh,w,bh);}if(state.finished&&!finishSent){finishSent=true;if(finishCallback)finishCallback();}if(active)raf=requestAnimationFrame(render);}
-        function start(onFinished){if(active)return;active=true;finishCallback=onFinished||null;resize();replay();titleIntro.classList.add('is-active');window.addEventListener('resize',resize);last=performance.now();raf=requestAnimationFrame(render);}
-        function stop(){if(!active)return;active=false;cancelAnimationFrame(raf);window.removeEventListener('resize',resize);titleIntro.classList.remove('is-active');}
-        return {start,stop,isFinished:()=>state.finished};
+        function start(onFinished){if(active)return;active=true;finishCallback=onFinished||null;resize();replay();skipHintEl?.classList.remove('visible');titleIntro.setAttribute('aria-hidden','false');titleIntro.classList.add('is-active');window.addEventListener('resize',resize);last=performance.now();raf=requestAnimationFrame(render);}
+        function skip(){if(!active||finishSent)return;state.finished=true;finishSent=true;skipHintEl?.classList.remove('visible');if(finishCallback)finishCallback();}
+        function stop(){if(!active)return;active=false;cancelAnimationFrame(raf);window.removeEventListener('resize',resize);titleIntro.classList.remove('is-active');titleIntro.setAttribute('aria-hidden','true');skipHintEl?.classList.remove('visible');}
+        return {start,stop,skip,isFinished:()=>state.finished};
       })();
 
       const loadingScreen = document.getElementById('loadingScreen');
@@ -4921,13 +4990,25 @@
         } else if (gamePhase === 'title') {
           for (let i = 0; i < demoRacers.length; i++) {
             const d = demoRacers[i];
-            if (d.x > WORLD_W - 180) d.x = 120;
+            if (d.x > WORLD_W - 180) {
+              const idx = Math.floor(120 / CANAL_STEP);
+              const midY = (topWall[idx].y + botWall[idx].y) * 0.5 + (i - 1) * 18;
+              d.x = 120;
+              d.y = midY;
+              d.vx = 0;
+              d.vy = 0;
+              d.angle = 0;
+              for (let k = 0; k < NUM_SEGMENTS; k++) {
+                d.spine[k].x = d.x - (k + 1) * SEG_LEN;
+                d.spine[k].y = d.y;
+              }
+            }
             stepBotTarget(d, dt);
             stepRacerPhysics(d, d.botTarget.x, d.botTarget.y, false, dt, true);
           }
           activeList = demoRacers;
         } else if (gamePhase === 'cutscene' || gamePhase === 'finished') {
-          if (gamePhase === 'cutscene') stepCutscene(dt);
+          if (gamePhase === 'cutscene' || (cutscene.winner && cutscene.time < 3.0)) stepCutscene(dt);
           // Slow ambient motion for remaining sperms
           racers.forEach((r) => {
             if (cutscene.winner && r.id === cutscene.winner.id) return;
@@ -5023,7 +5104,16 @@
         updateOrientationGuard();
         if (titleIntroStarted || needsLandscapeForHandheld()) return;
         titleIntroStarted = true;
+        const onIntroSkip = (e) => {
+          if (e.type === 'keydown' && e.code !== 'Space' && e.code !== 'Enter') return;
+          if (e.type === 'keydown') e.preventDefault();
+          titleCutscene.skip();
+        };
+        titleIntro.addEventListener('pointerdown', onIntroSkip, { once: true });
+        window.addEventListener('keydown', onIntroSkip);
         titleCutscene.start(() => {
+          titleIntro.removeEventListener('pointerdown', onIntroSkip);
+          window.removeEventListener('keydown', onIntroSkip);
           titleCutscene.stop();
           gamePhase = 'loading';
           loadingStartedAt = performance.now();
