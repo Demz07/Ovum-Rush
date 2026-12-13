@@ -1834,6 +1834,7 @@
           tEffort: 0.35,
           tPhase: 0,
           tBoosting: false,
+          surge: 0,
           trail: [],
           trailTimer: 0,
           lastClientStateAt: 0,
@@ -1843,15 +1844,21 @@
       }
 
       function updateSpine(racer, dt) {
-        const yawAmp = 0.09 + racer.effort * 0.07 + (racer.boosting ? 0.04 : 0);
+        const targetSurge = racer.powerBoostTimer > 0 ? 1.0 : (racer.boosting ? 0.45 : 0.0);
+        const currentSurge = racer.surge || 0;
+        const rampRate = targetSurge > currentSurge ? 9.0 : 4.2;
+        racer.surge = currentSurge + (targetSurge - currentSurge) * (1 - Math.exp(-rampRate * dt));
+
+        const yawAmp = (0.09 + racer.effort * 0.07) * (1 - racer.surge * 0.28);
         const yaw = Math.sin(-racer.phase + 0.45) * yawAmp;
         racer.visualAngle = racer.angle + yaw;
 
-        const neckOffset = 3.2;
+        const neckOffset = 3.2 + racer.surge * 0.4;
         racer.anchorX = racer.x - Math.cos(racer.visualAngle) * neckOffset;
         racer.anchorY = racer.y - Math.sin(racer.visualAngle) * neckOffset;
 
-        const stiffness = 1 - Math.exp(-16.0 * dt);
+        const segLen = SEG_LEN * (1 + racer.surge * 0.12);
+        const stiffness = 1 - Math.exp(-(16.0 + racer.surge * 8.0) * dt);
         let prevX = racer.anchorX;
         let prevY = racer.anchorY;
         let prevDirX = -Math.cos(racer.visualAngle);
@@ -1860,8 +1867,8 @@
         for (let i = 0; i < NUM_SEGMENTS; i++) {
           const node = racer.spine[i];
           const bendWeight = Math.max(0.15, 0.72 - (i / NUM_SEGMENTS) * 0.52);
-          const idealX = prevX + prevDirX * SEG_LEN;
-          const idealY = prevY + prevDirY * SEG_LEN;
+          const idealX = prevX + prevDirX * segLen;
+          const idealY = prevY + prevDirY * segLen;
 
           node.x += (idealX - node.x) * stiffness * bendWeight;
           node.y += (idealY - node.y) * stiffness * bendWeight;
@@ -1877,8 +1884,8 @@
           const nx = sx / sLen;
           const ny = sy / sLen;
 
-          node.x = prevX + nx * SEG_LEN;
-          node.y = prevY + ny * SEG_LEN;
+          node.x = prevX + nx * segLen;
+          node.y = prevY + ny * segLen;
 
           prevX = node.x;
           prevY = node.y;
@@ -1892,24 +1899,28 @@
           if (racer.trail[i].life <= 0) racer.trail.splice(i, 1);
         }
 
-        const isFast = racer.powerBoostTimer > 0 || racer.boosting;
-        if (isFast && racer.alpha > 0.2) {
+        if (racer.surge > 0.15 && racer.alpha > 0.2) {
           racer.trailTimer = (racer.trailTimer || 0) - dt;
-          const sampleInterval = racer.powerBoostTimer > 0 ? 0.016 : 0.028;
+          const interval = 0.036 - racer.surge * 0.014;
           if (racer.trailTimer <= 0) {
-            racer.trailTimer = sampleInterval;
-            const life = racer.powerBoostTimer > 0 ? 0.22 : 0.12;
+            racer.trailTimer = interval;
+            const life = 0.11 + racer.surge * 0.09;
+            const pts = [];
+            for (let i = 0; i < NUM_SEGMENTS; i += 3) {
+              pts.push({ x: racer.spine[i].x, y: racer.spine[i].y });
+            }
             racer.trail.push({
               x: racer.x,
               y: racer.y,
-              nx: -Math.sin(racer.visualAngle),
-              ny: Math.cos(racer.visualAngle),
               angle: racer.visualAngle,
+              phase: racer.phase,
+              effort: racer.effort,
+              surge: racer.surge,
+              pts,
               life,
-              maxLife: life,
-              power: racer.powerBoostTimer > 0
+              maxLife: life
             });
-            if (racer.trail.length > 10) racer.trail.shift();
+            if (racer.trail.length > 4) racer.trail.shift();
           }
         }
       }
@@ -2060,12 +2071,11 @@
         racer.angularVel += (angleDiff * 22.0 - racer.angularVel * 6.5) * dt;
         racer.angle = wrapAngle(racer.angle + racer.angularVel * dt);
 
-        const hasPowerSpeed = racer.powerBoostTimer > 0;
-        const beatFreq = 11.5 + racer.effort * 14.5 + (racer.boosting ? 8.5 : 0) + (hasPowerSpeed ? 14.0 : 0);
+        const beatFreq = 11.5 + racer.effort * 14.5 + racer.surge * 15.0;
         racer.phase += beatFreq * dt;
 
-        const strokePulse = 1.0 + 0.14 * Math.cos(racer.phase * 2.0);
-        const boostMult = (racer.boosting ? 1.65 : (racer.slipstream ? 1.22 : 1.0)) * (racer.powerBoostTimer > 0 ? 1.6 : 1.0);
+        const strokePulse = 1.0 + (0.14 + racer.surge * 0.08) * Math.cos(racer.phase * 2.0);
+        const boostMult = (racer.boosting ? 1.65 : (racer.slipstream ? 1.22 : 1.0)) * (1.0 + racer.surge * 0.6);
         const baseThrust = (56.0 + racer.effort * 142.0) * strokePulse * boostMult;
 
         racer.vx += Math.cos(racer.angle) * baseThrust * dt;
@@ -2078,21 +2088,19 @@
         racer.x += racer.vx * dt;
         racer.y += racer.vy * dt;
 
-        const speedActive = racer.boosting || racer.powerBoostTimer > 0;
-        if (speedActive && Math.random() < (racer.powerBoostTimer > 0 ? 0.75 : 0.4)) {
-          const sideOffset = (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 8);
-          const perpX = -Math.sin(racer.angle) * sideOffset;
-          const perpY = Math.cos(racer.angle) * sideOffset;
-          const backSpeed = racer.powerBoostTimer > 0 ? 125 : 60;
+        const tip = racer.spine[NUM_SEGMENTS - 1];
+        const emitChance = racer.surge * 0.75;
+        if (tip && emitChance > 0.08 && Math.random() < emitChance) {
+          const pushSpeed = 12 + racer.surge * 28;
+          const maxLife = 0.28 + Math.random() * 0.18;
           particles.push({
-            x: racer.x + perpX - Math.cos(racer.angle) * 2,
-            y: racer.y + perpY - Math.sin(racer.angle) * 2,
-            vx: -Math.cos(racer.angle) * backSpeed,
-            vy: -Math.sin(racer.angle) * backSpeed,
-            angle: racer.angle,
-            len: racer.powerBoostTimer > 0 ? (8 + Math.random() * 7) : (4 + Math.random() * 3),
-            life: racer.powerBoostTimer > 0 ? 0.18 : 0.13,
-            color: 'rgba(255, 255, 255, 0.75)'
+            x: tip.x + (Math.random() - 0.5) * 1.5,
+            y: tip.y + (Math.random() - 0.5) * 1.5,
+            vx: -Math.cos(racer.angle) * pushSpeed + (Math.random() - 0.5) * 10,
+            vy: -Math.sin(racer.angle) * pushSpeed + (Math.random() - 0.5) * 10,
+            life: maxLife,
+            maxLife,
+            color: '#ffffff'
           });
         }
 
@@ -3323,9 +3331,9 @@
         drawProceduralPowerIcon(powerupIconCtx, powerupIcon.width / 2, powerupIcon.height / 2, 16, kind, performance.now() / 1000, !kind);
       }
 
-      function spawnPowerupBurst(x, y, kind, targetId = null, event = 'use', angle = 0) {
-        powerupBursts.push({ x, y, kind, event, angle, r: 4, alpha: 1 });
-        if (mode === 'multi' && isHost) broadcastHost({ type: 'power-fx', x, y, kind, targetId, event, angle });
+      function spawnPowerupBurst(x, y, kind, targetId = null, event = 'use') {
+        powerupBursts.push({ x, y, kind, event, r: 4, alpha: 1 });
+        if (mode === 'multi' && isHost) broadcastHost({ type: 'power-fx', x, y, kind, targetId, event });
       }
 
       function activatePowerup(actor) {
@@ -3351,14 +3359,10 @@
           actor.powerup = null;
           actor.powerBoostTimer = 2.2;
           actor.atp = Math.min(100, actor.atp + 20);
-          actor.vx += Math.cos(actor.angle) * 115;
-          actor.vy += Math.sin(actor.angle) * 115;
-          actor.effort = 1.35;
-          spawnPowerupBurst(actor.x, actor.y, 'boost', actor.id, 'use', actor.angle);
-          if (actor.isLocal) {
-            camShake = Math.max(camShake, 2.2);
-            sfxBoost();
-          }
+          actor.vx += Math.cos(actor.angle) * 95;
+          actor.vy += Math.sin(actor.angle) * 95;
+          spawnPowerupBurst(actor.x, actor.y, 'boost', actor.id);
+          if (actor.isLocal) sfxBoost();
         }
         if (actor.isLocal) powerupRequestPending = false;
         updatePowerupHud();
@@ -3428,6 +3432,7 @@
           r.powerBoostTimer = 0;
           r.stunTimer = 0;
           r.stunImmunity = 0;
+          r.surge = 0;
           r.trail = [];
           r.trailTimer = 0;
           r.tx = r.x;
@@ -3833,7 +3838,6 @@
                   y: data.y,
                   kind: data.kind,
                   event: data.event || 'use',
-                  angle: Number.isFinite(data.angle) ? data.angle : 0,
                   r: 4,
                   alpha: 1
                 });
@@ -3921,6 +3925,7 @@
             r.powerBoostTimer = 0;
             r.stunTimer = 0;
             r.stunImmunity = 0;
+            r.surge = 0;
             r.trail = [];
             r.trailTimer = 0;
             for (let i = 0; i < NUM_SEGMENTS; i++) {
@@ -4356,34 +4361,40 @@
         ctx.globalAlpha = racer.alpha;
         ctx.fillStyle = '#ffffff';
 
-        if (racer.trail && racer.trail.length > 1) {
-          const drawPixelLine = (x0, y0, x1, y1) => {
-            const dist = Math.hypot(x1 - x0, y1 - y0);
-            const steps = Math.max(1, Math.ceil(dist * 1.5));
-            for (let s = 0; s <= steps; s++) {
-              const f = s / steps;
-              ctx.fillRect(Math.round(x0 + (x1 - x0) * f), Math.round(y0 + (y1 - y0) * f), 1, 1);
-            }
-          };
+        if (racer.trail && racer.trail.length) {
+          for (let t = 0; t < racer.trail.length; t++) {
+            const tr = racer.trail[t];
+            const frac = Math.max(0, tr.life / tr.maxLife);
+            const softAlpha = racer.alpha * frac * frac * (0.14 + tr.surge * 0.12);
+            if (softAlpha <= 0.015) continue;
 
-          for (let i = 0; i < racer.trail.length - 1; i++) {
-            const a = racer.trail[i];
-            const b = racer.trail[i + 1];
-            const frac = Math.max(0, b.life / b.maxLife);
-            const isPower = b.power;
-            const spreadA = (isPower ? 3.2 : 2.6) + (1 - a.life / a.maxLife) * (isPower ? 2.4 : 1.0);
-            const spreadB = (isPower ? 3.2 : 2.6) + (1 - frac) * (isPower ? 2.4 : 1.0);
-
-            ctx.globalAlpha = racer.alpha * frac * (isPower ? 0.72 : 0.35);
+            ctx.globalAlpha = softAlpha;
             ctx.fillStyle = '#ffffff';
-            drawPixelLine(
-              a.x - camX + a.nx * spreadA, a.y - camY + a.ny * spreadA,
-              b.x - camX + b.nx * spreadB, b.y - camY + b.ny * spreadB
-            );
-            drawPixelLine(
-              a.x - camX - a.nx * spreadA, a.y - camY - a.ny * spreadA,
-              b.x - camX - b.nx * spreadB, b.y - camY - b.ny * spreadB
-            );
+            plotDisk(tr.x - camX, tr.y - camY, 1.8);
+
+            let prevPx = tr.x - Math.cos(tr.angle) * 3 - camX;
+            let prevPy = tr.y - Math.sin(tr.angle) * 3 - camY;
+            for (let k = 0; k < tr.pts.length; k++) {
+              const u = (k + 1) / tr.pts.length;
+              const curr = tr.pts[k];
+              const prev = k === 0 ? { x: tr.x, y: tr.y } : tr.pts[k - 1];
+              let tx = curr.x - prev.x;
+              let ty = curr.y - prev.y;
+              const tl = Math.hypot(tx, ty) || 1;
+              tx /= tl;
+              ty /= tl;
+              const amp = (2.4 + tr.effort * 1.8) * (1 - tr.surge * 0.18) * Math.pow(u, 1.18);
+              const wv = Math.sin(u * (9.2 + tr.surge * 2.2) - tr.phase) * amp;
+              const cx = curr.x - camX - ty * wv;
+              const cy = curr.y - camY + tx * wv;
+              const steps = Math.max(1, Math.ceil(Math.hypot(cx - prevPx, cy - prevPy)));
+              for (let s = 0; s <= steps; s++) {
+                const f = s / steps;
+                ctx.fillRect(Math.round(prevPx + (cx - prevPx) * f), Math.round(prevPy + (cy - prevPy) * f), 1, 1);
+              }
+              prevPx = cx;
+              prevPy = cy;
+            }
           }
           ctx.globalAlpha = racer.alpha;
           ctx.fillStyle = '#ffffff';
@@ -4395,7 +4406,8 @@
         const headX = sx - Math.sin(racer.visualAngle) * recoil;
         const headY = sy + Math.cos(racer.visualAngle) * recoil;
 
-        const speedStretch = racer.powerBoostTimer > 0 ? 1.26 : (racer.boosting ? 1.12 : 1.0);
+        const surge = racer.surge || 0;
+        const speedStretch = 1.0 + surge * 0.18;
         const halfLen = 4.1 * speedStretch;
         const halfWidth = 2.6 / Math.sqrt(speedStretch);
         const minX = Math.floor(headX - 7);
@@ -4417,9 +4429,8 @@
           }
         }
 
-        const torpedoFactor = racer.powerBoostTimer > 0 ? 0.68 : 1.0;
-        const waveAmpMax = (2.6 + racer.effort * 2.2) * torpedoFactor;
-        const waveFreq = racer.powerBoostTimer > 0 ? 12.2 : 9.2;
+        const waveAmpMax = (2.6 + racer.effort * 2.2) * (1.0 - surge * 0.18);
+        const waveFreq = 9.2 + surge * 2.4;
         const pts = [{ x: racer.anchorX - camX, y: racer.anchorY - camY }];
 
         for (let i = 0; i < NUM_SEGMENTS; i++) {
@@ -4467,16 +4478,6 @@
               plotDisk(x, y, radius);
             }
           }
-        }
-
-        if (racer.slipstream && racer.alpha > 0.5) {
-          ctx.fillStyle = 'rgba(255, 230, 128, 0.55)';
-          const backX = sx - Math.cos(racer.angle) * 6;
-          const backY = sy - Math.sin(racer.angle) * 6;
-          const perpX = -Math.sin(racer.angle) * 3.5;
-          const perpY = Math.cos(racer.angle) * 3.5;
-          ctx.fillRect(Math.round(backX + perpX), Math.round(backY + perpY), 1, 1);
-          ctx.fillRect(Math.round(backX - perpX), Math.round(backY - perpY), 1, 1);
         }
 
         ctx.restore();
@@ -4665,31 +4666,12 @@
         for (const burst of powerupBursts) {
           const bx = Math.round(burst.x - camX);
           const by = Math.round(burst.y - camY);
-          if (burst.kind === 'boost' && burst.event === 'use') {
-            const ca = Math.cos(burst.angle || 0);
-            const sa = Math.sin(burst.angle || 0);
-            const px = -sa;
-            const py = ca;
-            const pushBack = burst.r * 0.45;
-            const tipX = bx - ca * pushBack;
-            const tipY = by - sa * pushBack;
-            const arm = 6 + burst.r * 0.55;
-            const sweep = 7 + burst.r * 0.45;
-
-            ctx.strokeStyle = `rgba(255, 255, 255, ${burst.alpha})`;
-            ctx.lineWidth = 1.5;
-            ctx.beginPath();
-            ctx.moveTo(Math.round(tipX - ca * sweep + px * arm), Math.round(tipY - sa * sweep + py * arm));
-            ctx.lineTo(Math.round(tipX), Math.round(tipY));
-            ctx.lineTo(Math.round(tipX - ca * sweep - px * arm), Math.round(tipY - sa * sweep - py * arm));
-            ctx.stroke();
-          } else {
-            ctx.strokeStyle = `rgba(255,255,255,${burst.alpha})`;
-            ctx.lineWidth = 1.5;
-            ctx.beginPath();
-            ctx.arc(bx, by, Math.round(burst.r), 0, Math.PI * 2);
-            ctx.stroke();
-          }
+          const alpha = burst.kind === 'boost' ? burst.alpha * 0.45 : burst.alpha;
+          ctx.strokeStyle = `rgba(255,255,255,${alpha})`;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.arc(bx, by, Math.round(burst.r), 0, Math.PI * 2);
+          ctx.stroke();
         }
         if (gamePhase === 'countdown' || gamePhase === 'racing') drawPowerups(camX, camY, time);
 
@@ -4716,20 +4698,12 @@
 
         for (let i = 0; i < particles.length; i++) {
           const p = particles[i];
+          const fade = p.maxLife ? Math.max(0, p.life / p.maxLife) : Math.min(1, p.life * 2.5);
+          ctx.globalAlpha = fade * 0.85;
           ctx.fillStyle = p.color || '#ffffff';
-          const px = p.x - camX;
-          const py = p.y - camY;
-          if (p.len) {
-            const ca = Math.cos(p.angle);
-            const sa = Math.sin(p.angle);
-            const steps = Math.ceil(p.len);
-            for (let s = 0; s < steps; s++) {
-              ctx.fillRect(Math.round(px - ca * s), Math.round(py - sa * s), 1, 1);
-            }
-          } else {
-            ctx.fillRect(Math.round(px), Math.round(py), 1, 1);
-          }
+          ctx.fillRect(Math.round(p.x - camX), Math.round(p.y - camY), 1, 1);
         }
+        ctx.globalAlpha = 1;
 
         for (let i = 0; i < renderSperms.length; i++) {
           const racer = renderSperms[i];
@@ -5183,7 +5157,7 @@
                 r.angle = wrapAngle(r.angle + wrapAngle(r.tAngle - r.angle) * blend);
                 r.effort += (r.tEffort - r.effort) * blend;
                 r.boosting = r.tBoosting;
-                const beatFreq = 11.5 + r.effort * 14.5 + (r.boosting ? 8.5 : 0) + (r.powerBoostTimer > 0 ? 14.0 : 0);
+                const beatFreq = 11.5 + r.effort * 14.5 + r.surge * 15.0;
                 r.phase += beatFreq * dt;
               }
               updateSpine(r, dt);
