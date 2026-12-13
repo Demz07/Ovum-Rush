@@ -623,6 +623,7 @@
     /* Tactile Boost Pad */
     #boostPad {
       position: absolute;
+      z-index: 3;
       right: max(14px, env(safe-area-inset-right));
       bottom: max(14px, env(safe-area-inset-bottom));
       pointer-events: auto;
@@ -652,6 +653,7 @@
     }
     .powerup-button {
       position: absolute;
+      z-index: 4;
       right: max(15px, env(safe-area-inset-right));
       bottom: calc(max(14px, env(safe-area-inset-bottom)) + 92px);
       width: 74px;
@@ -680,6 +682,7 @@
     /* Procedural Pixel Joystick Controller */
     .controller-controls {
       position: absolute;
+      z-index: 2;
       left: max(14px, env(safe-area-inset-left));
       bottom: calc(max(14px, env(safe-area-inset-bottom)) + 70px);
       display: flex;
@@ -2041,11 +2044,26 @@
         const mobileUA = /Android|iPhone|iPad|iPod|Tablet/i.test(navigator.userAgent || '');
         return (coarsePointer || mobileUA) && Math.min(window.innerWidth, window.innerHeight) <= 1100;
       }
+      function needsLandscapeForHandheld() {
+        return isTouchHandheld() && window.innerHeight > window.innerWidth;
+      }
       function updateOrientationGuard() {
-        const needsLandscape = isTouchHandheld() && window.innerHeight > window.innerWidth;
+        const needsLandscape = needsLandscapeForHandheld();
         orientationOverlay.classList.toggle('visible', needsLandscape);
         orientationOverlay.setAttribute('aria-hidden', String(!needsLandscape));
+        return !needsLandscape;
       }
+      function blockPortraitGameStart(event) {
+        if (!needsLandscapeForHandheld()) return;
+        const target = event.target?.closest?.('#quickSoloBtn, #createBtn, #joinBtn, #startRaceBtn, #bannerPlayAgainBtn');
+        if (!target) return;
+        event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation?.();
+        updateOrientationGuard();
+      }
+      document.addEventListener('pointerdown', blockPortraitGameStart, true);
+      document.addEventListener('click', blockPortraitGameStart, true);
       async function requestLandscapeMode() {
         if (!isTouchHandheld() || fullscreenRequestPending) return;
         fullscreenRequestPending = true;
@@ -2068,6 +2086,7 @@
         } finally {
           fullscreenRequestPending = false;
           updateOrientationGuard();
+          startTitleIntroInLandscape();
         }
       }
       [orientationLockBtn].forEach((button) => {
@@ -2805,6 +2824,16 @@
         }
         activatePowerup(me);
       }
+      powerupButton.addEventListener('pointerdown', (event) => {
+        if (event.pointerType === 'mouse' && event.button !== 0) return;
+        event.stopPropagation();
+        if (event.pointerType !== 'mouse') {
+          // Activate on touch/pen press so a second finger can use it without
+          // releasing the joystick pointer captured by the other finger.
+          event.preventDefault();
+          usePowerup();
+        }
+      });
       powerupButton.addEventListener('click', usePowerup);
 
       function processPowerupPickups() {
@@ -4396,13 +4425,23 @@
         requestAnimationFrame(loop);
       }
 
+      let titleIntroStarted = false;
+      function startTitleIntroInLandscape() {
+        updateOrientationGuard();
+        if (titleIntroStarted || needsLandscapeForHandheld()) return;
+        titleIntroStarted = true;
+        titleCutscene.start(() => {
+          titleCutscene.stop();
+          gamePhase = 'loading';
+          loadingStartedAt = performance.now();
+          loadingScreen.classList.add('is-started');
+        });
+      }
+      window.addEventListener('resize', startTitleIntroInLandscape, { passive: true });
+      window.visualViewport?.addEventListener('resize', startTitleIntroInLandscape, { passive: true });
+      screen.orientation?.addEventListener?.('change', startTitleIntroInLandscape);
       requestAnimationFrame(loop);
-      titleCutscene.start(() => {
-        titleCutscene.stop();
-        gamePhase = 'loading';
-        loadingStartedAt = performance.now();
-        loadingScreen.classList.add('is-started');
-      });
+      startTitleIntroInLandscape();
 
     })();
   </script>
