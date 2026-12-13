@@ -1073,6 +1073,25 @@
       .g-btn, .g-btn::before, .g-btn::after, #boostPad, .powerup-button { transition-duration: .01ms !important; }
       .cell-release { animation-duration: .01ms !important; }
     }
+
+    /* Full procedural pixel-cell menu canvas; game logic and DOM controls remain underneath. */
+    #cellUiCanvas {
+      position: fixed;
+      inset: 0;
+      z-index: 41;
+      display: none;
+      width: 100vw;
+      height: 100dvh;
+      touch-action: none;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      outline: none;
+    }
+    body.cell-ui-active #titleScreen .top-bar,
+    body.cell-ui-active #titleScreen .title-center {
+      opacity: 0;
+      pointer-events: none;
+    }
   </style>
 </head>
 <body>
@@ -1097,6 +1116,7 @@
   <canvas id="game"></canvas>
   <canvas id="labels"></canvas>
   <div id="titleIntro" aria-hidden="true"><canvas id="titleCanvas"></canvas></div>
+  <canvas id="cellUiCanvas" tabindex="0" role="application" aria-label="Floating cell game menu. Use the pointer to select cells; in room-code entry, type the code and press Enter."></canvas>
   <div class="cinema-bar top"></div>
   <div class="cinema-bar bot"></div>
 
@@ -4328,6 +4348,270 @@
 
       let lastTime = performance.now();
 
+      // ==================== PROCEDURAL FLOATING-CELL TITLE UI ====================
+      // This is a visual/interaction layer over the existing DOM: every action is
+      // forwarded to the real control so PeerJS, settings, and game state stay authoritative.
+      const cellUiCanvas = document.getElementById('cellUiCanvas');
+      const cellUiCtx = cellUiCanvas.getContext('2d', { alpha: true });
+      const cellUi = { scale: 3, w: 0, h: 0, cells: [], pointer: { x: -999, y: -999 }, focusIndex: 0, code: 'A7K9', echoes: [], seeds: new Map() };
+      const cellFont = {
+        A:'01110 10001 10001 11111 10001 10001 10001', B:'11110 10001 10001 11110 10001 10001 11110', C:'01110 10001 10000 10000 10000 10001 01110', D:'11110 10001 10001 10001 10001 10001 11110', E:'11111 10000 10000 11110 10000 10000 11111', F:'11111 10000 10000 11110 10000 10000 10000', G:'01110 10001 10000 10111 10001 10001 01110', H:'10001 10001 10001 11111 10001 10001 10001', I:'01110 00100 00100 00100 00100 00100 01110', J:'00111 00010 00010 00010 10010 10010 01100', K:'10001 10010 10100 11000 10100 10010 10001', L:'10000 10000 10000 10000 10000 10000 11111', M:'10001 11011 10101 10101 10001 10001 10001', N:'10001 11001 10101 10011 10001 10001 10001', O:'01110 10001 10001 10001 10001 10001 01110', P:'11110 10001 10001 11110 10000 10000 10000', Q:'01110 10001 10001 10001 10101 10010 01101', R:'11110 10001 10001 11110 10100 10010 10001', S:'01111 10000 10000 01110 00001 00001 11110', T:'11111 00100 00100 00100 00100 00100 00100', U:'10001 10001 10001 10001 10001 10001 01110', V:'10001 10001 10001 10001 10001 01010 00100', W:'10001 10001 10001 10101 10101 11011 10001', X:'10001 10001 01010 00100 01010 10001 10001', Y:'10001 10001 01010 00100 00100 00100 00100', Z:'11111 00001 00010 00100 01000 10000 11111',
+        0:'01110 10011 10101 10101 11001 10001 01110', 1:'00100 01100 00100 00100 00100 00100 01110', 2:'01110 10001 00001 00110 01000 10000 11111', 3:'11110 00001 00001 01110 00001 00001 11110', 4:'10001 10001 10001 11111 00001 00001 00001', 5:'11111 10000 11110 00001 00001 10001 01110', 6:'01110 10000 11110 10001 10001 10001 01110', 7:'11111 00001 00010 00100 01000 01000 01000', 8:'01110 10001 10001 01110 10001 10001 01110', 9:'01110 10001 10001 01111 00001 00001 01110', ':':'00000 00100 00100 00000 00100 00100 00000', '-':'00000 00000 00000 11111 00000 00000 00000', '+':'00000 00100 00100 11111 00100 00100 00000', '!':'00100 00100 00100 00100 00100 00000 00100', '.':'00000 00000 00000 00000 00000 00000 00100', '/':'00001 00010 00010 00100 01000 01000 10000', '*':'00000 10101 01110 11111 01110 10101 00000', ' ':'00000 00000 00000 00000 00000 00000 00000'
+      };
+      const cellCodeChars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      const cellPal = { white:'#ffffff', gold:'#ffe680', green:'#7dffb3', red:'#ff6b7a' };
+
+      function resizeCellUi() {
+        cellUi.scale = Math.min(window.innerWidth, window.innerHeight) < 620 ? 2 : 3;
+        cellUi.w = Math.max(150, Math.ceil(window.innerWidth / cellUi.scale));
+        cellUi.h = Math.max(120, Math.ceil(window.innerHeight / cellUi.scale));
+        cellUiCanvas.width = cellUi.w;
+        cellUiCanvas.height = cellUi.h;
+        cellUiCtx.imageSmoothingEnabled = false;
+      }
+      window.addEventListener('resize', resizeCellUi, { passive: true });
+      resizeCellUi();
+
+      function pixelCellText(text, x, y, color, maxWidth = Infinity) {
+        text = String(text || '').toUpperCase();
+        const unit = Math.min(1, maxWidth / Math.max(1, text.length * 6 - 1));
+        const width = (text.length * 6 - 1) * unit;
+        const left = Math.round(x - width / 2);
+        const top = Math.round(y - 3.5 * unit);
+        cellUiCtx.fillStyle = color;
+        for (let i = 0; i < text.length; i++) {
+          const rows = (cellFont[text[i]] || cellFont[' ']).split(' ');
+          for (let row = 0; row < 7; row++) for (let col = 0; col < 5; col++) {
+            if (rows[row][col] === '1') cellUiCtx.fillRect(left + (i * 6 + col) * unit, top + row * unit, Math.max(.7, unit), Math.max(.7, unit));
+          }
+        }
+      }
+
+      function addCell(id, label, x, y, rx, ry, tone = 'white', kind = 'button') {
+        const seed = cellUi.seeds.has(id) ? cellUi.seeds.get(id) : Math.random() * 6.28;
+        cellUi.seeds.set(id, seed);
+        cellUi.cells.push({ id, label: String(label || '').toUpperCase(), x, y, rx, ry, tone, kind, seed });
+      }
+
+      function makeCellLayout(time) {
+        const w = cellUi.w, h = cellUi.h, cx = w / 2, cy = h * .53;
+        const narrow = w < 300;
+        const compact = w < 240;
+        cellUi.cells = [];
+        const name = (titleNameText.textContent || 'SWIMMER').toUpperCase();
+        addCell('name', name, compact ? 34 : Math.max(narrow ? 42 : 55, Math.min(62, w * .17)), 19, compact ? 28 : narrow ? 35 : 45, 10, 'white', 'badge');
+        const optGap = compact ? 20 : narrow ? 28 : 34;
+        const right = w - (compact ? 10 : narrow ? 17 : 23);
+        addCell('controller', joystickMode ? 'JOY' : 'AIM', right - optGap * 2, 19, narrow ? 14 : 16, 10, 'white', 'toggle');
+        addCell('mic', micEnabled ? 'MIC' : 'OFF', right - optGap, 19, narrow ? 13 : 15, 10, micEnabled ? 'green' : 'red', 'toggle');
+        addCell('sfx', sfxEnabled ? 'SFX' : 'OFF', right, 19, narrow ? 13 : 15, 10, sfxEnabled ? 'green' : 'red', 'toggle');
+        if (roomPanel.style.display !== 'flex') {
+          pixelCellText('OVUM RUSH', cx, Math.max(42, h * .26), '#ffffff', w * .72);
+          const xp = (progressText.textContent || 'LV 1').replace(/[^A-Z0-9:/. +!-]/g, ' ').trim();
+          pixelCellText(xp, cx, Math.max(55, h * .26 + 15), '#ffe680', w * .65);
+        }
+
+        if (roomPanel.style.display === 'flex') {
+          const roster = Array.from(racers.values());
+          const codeY = cy - Math.min(46, h * .23);
+          addCell('roomCode', 'RM:' + roomCode, cx, codeY, narrow ? 44 : 54, 14, 'gold', 'vesicle');
+          const shown = roster.slice(0, 6);
+          const rowY = codeY + 29;
+          const columns = narrow ? 2 : Math.min(3, Math.max(2, shown.length));
+          const rowStep = narrow ? 21 : 20;
+          shown.forEach((r, i) => {
+            const row = Math.floor(i / columns), col = i % columns;
+            const countInRow = Math.min(columns, shown.length - row * columns);
+            const x = cx + (col - (countInRow - 1) / 2) * (narrow ? 58 : 68);
+            addCell('roster-' + i, (r.name || 'PLAYER').slice(0, 7), x, rowY + row * rowStep, narrow ? 25 : 30, 9, r.micOn ? 'green' : 'white', 'vesicle');
+          });
+          const actionsY = Math.min(h - 49, rowY + Math.max(1, Math.ceil(shown.length / columns)) * rowStep + 7);
+          if (isHost && addBotBtn.style.display !== 'none' && bots.length < 4 && roster.length < 12) addCell('addBot', '+BOT', cx - (narrow ? 34 : 44), actionsY, 24, 11, 'white');
+          addCell('start', isHost ? 'START' : 'WAIT', cx + (narrow ? 29 : 42), actionsY, 29, 12, isHost ? 'gold' : 'white');
+          addCell('copy', 'COPY', cx - 48, actionsY + 22, 22, 9, 'white');
+          addCell('roomName', 'NAME', cx, actionsY + 22, 22, 9, 'white');
+          addCell('exit', 'EXIT', cx + 48, actionsY + 22, 21, 9, 'red');
+        } else if (joinBox.style.display === 'flex') {
+          const code = cellUi.code.padEnd(4, '_').slice(0, 4);
+          const step = narrow ? 26 : 32;
+          for (let i = 0; i < 4; i++) addCell('code-' + i, code[i] || '_', cx - 1.5 * step + i * step, cy - 4, 12, 14, 'gold', 'code');
+          addCell('goJoin', 'GO!', cx + 29, cy + 31, 24, 13, 'green');
+          addCell('backJoin', 'BACK', cx - 29, cy + 31, 24, 13, 'red');
+          const hint = cellUi.code.length ? 'TYPE CODE OR TAP LETTERS' : 'ENTER ROOM CODE';
+          pixelCellText(hint, cx, cy + 59, '#ffffff', w * .78);
+          const status = (statusMsg.textContent || '').trim();
+          if (status) pixelCellText(status, cx, cy + 72, '#ffe680', w * .84);
+        } else {
+          addCell('play', 'PLAY', cx, cy - 12, narrow ? 38 : 46, 19, 'gold');
+          addCell('host', 'HOST', cx - (narrow ? 38 : 46), cy + 29, narrow ? 28 : 34, 14, 'green');
+          addCell('join', 'JOIN', cx + (narrow ? 38 : 46), cy + 29, narrow ? 28 : 34, 14, 'white');
+          const status = (statusMsg.textContent || '').trim();
+          if (status) pixelCellText(status, cx, cy + 64, '#ffe680', w * .84);
+        }
+        return cellUi.cells;
+      }
+
+      function cellHitTest(x, y) {
+        for (let i = cellUi.cells.length - 1; i >= 0; i--) {
+          const c = cellUi.cells[i];
+          const dx = (x - c.x) / (c.rx + 2), dy = (y - c.y) / (c.ry + 2);
+          if (dx * dx + dy * dy <= 1) return c;
+        }
+        return null;
+      }
+
+      function activateFloatingCell(cell) {
+        if (!cell) return;
+        const echoColor = cellPal[cell.tone] || cellPal.white;
+        cellUi.echoes.push({ x: cell.x, y: cell.y, rx: cell.rx, ry: cell.ry, age: 0, color: echoColor });
+        if (['play', 'host', 'goJoin', 'start'].includes(cell.id)) {
+          try { requestLandscapeMode(); } catch (_) {}
+        }
+        switch (cell.id) {
+          case 'name': titleNameBadge.click(); break;
+          case 'controller': titleControllerBtn.click(); break;
+          case 'mic': titleMicBtn.click(); break;
+          case 'sfx': titleSfxBtn.click(); break;
+          case 'play': quickSoloBtn.click(); break;
+          case 'host': createBtn.click(); break;
+          case 'join':
+            sfxClick();
+            joinBox.style.display = joinBox.style.display === 'none' ? 'flex' : 'none';
+            cellUi.code = (codeInput.value || 'A7K9').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4) || 'A7K9';
+            codeInput.value = cellUi.code;
+            cellUiCanvas.focus({ preventScroll: true });
+            break;
+          case 'code-0': case 'code-1': case 'code-2': case 'code-3': {
+            const i = Number(cell.id.slice(-1));
+            const code = cellUi.code.padEnd(4, 'A').split('');
+            const n = cellCodeChars.indexOf(code[i]);
+            code[i] = cellCodeChars[(n + 1 + cellCodeChars.length) % cellCodeChars.length];
+            cellUi.code = code.join(''); codeInput.value = cellUi.code; break;
+          }
+          case 'goJoin': codeInput.value = cellUi.code; joinBtn.click(); break;
+          case 'backJoin': sfxClick(); joinBox.style.display = 'none'; break;
+          case 'addBot': if (isHost) addBotBtn.click(); break;
+          case 'start': if (isHost) startRaceBtn.click(); break;
+          case 'copy': copyCodeBtn.click(); break;
+          case 'roomName': roomEditNameBtn.click(); break;
+          case 'exit': leaveRoomBtn.click(); break;
+        }
+      }
+
+      function drawFloatingCell(c, time) {
+        const bobX = Math.sin(time * 1.2 + c.seed) * .8;
+        const bobY = Math.cos(time * 1.5 + c.seed * 1.3) * 1.0;
+        const cx = Math.round(c.x + bobX), cy = Math.round(c.y + bobY);
+        const hov = cellHitTest(cellUi.pointer.x, cellUi.pointer.y)?.id === c.id;
+        const pulse = c.tone === 'gold' ? (Math.sin(time * 3) + 1) * .06 : 0;
+        const rx = c.rx * (hov ? 1.06 : 1), ry = c.ry * (hov ? 1.06 : 1);
+        const tone = cellPal[c.tone] || cellPal.white;
+        const rim = hov ? cellPal.gold : tone;
+        const fill = c.tone === 'gold' ? '#141008' : c.tone === 'green' ? '#07120d' : c.tone === 'red' ? '#14080c' : '#0c0a10';
+        const inside = (x, y) => {
+          const nx = (x - cx) / rx, ny = (y - cy) / ry;
+          const a = Math.atan2(ny, nx);
+          const wob = Math.sin(a * 5 + time * 2 + c.seed) * .035 + Math.cos(a * 3 - time * 2.4 + c.seed) * .025;
+          return Math.hypot(nx, ny) <= 1 + wob;
+        };
+        const x0 = Math.floor(cx - rx - 2), x1 = Math.ceil(cx + rx + 2);
+        const y0 = Math.floor(cy - ry - 2), y1 = Math.ceil(cy + ry + 2);
+        cellUiCtx.save();
+        const aura = cellUiCtx.createRadialGradient(cx, cy, 1, cx, cy, Math.max(rx, ry) * 1.8);
+        aura.addColorStop(0, hov ? 'rgba(255,255,255,.2)' : c.tone === 'gold' ? 'rgba(255,230,128,.22)' : 'rgba(125,255,179,.12)');
+        aura.addColorStop(1, 'rgba(0,0,0,0)');
+        cellUiCtx.fillStyle = aura;
+        cellUiCtx.beginPath(); cellUiCtx.ellipse(cx, cy, rx * 1.7, ry * 1.8, 0, 0, Math.PI * 2); cellUiCtx.fill();
+        cellUiCtx.globalAlpha = .94;
+        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+          if (!inside(x, y)) continue;
+          const edge = !inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1);
+          cellUiCtx.fillStyle = edge ? rim : Math.hypot((x-cx)/rx, (y-cy)/ry) < .46 ? '#17131e' : fill;
+          cellUiCtx.fillRect(x, y, 1, 1);
+        }
+        const maxWidth = Math.max(8, rx * 1.45);
+        pixelCellText(c.label, cx, cy, hov ? cellPal.gold : tone, maxWidth);
+        if (hov || document.activeElement === cellUiCanvas && cellUi.cells[cellUi.focusIndex]?.id === c.id) {
+          cellUiCtx.globalAlpha = .8;
+          cellUiCtx.strokeStyle = '#ffffff'; cellUiCtx.lineWidth = 1;
+          cellUiCtx.beginPath(); cellUiCtx.ellipse(cx, cy, rx + 3, ry + 3, 0, 0, Math.PI * 2); cellUiCtx.stroke();
+        }
+        cellUiCtx.restore();
+      }
+
+      function renderFloatingMenuUI(now) {
+        const titleVisible = titleScreen.style.display !== 'none' && !titleScreen.classList.contains('is-loading') && (gamePhase === 'title' || gamePhase === 'lobby');
+        const shown = titleVisible && !titleScreen.classList.contains('menu-reveal-closed') && renameModal.style.display !== 'flex' && !orientationOverlay.classList.contains('visible');
+        cellUiCanvas.style.display = shown ? 'block' : 'none';
+        cellUiCanvas.style.pointerEvents = shown ? 'auto' : 'none';
+        document.body.classList.toggle('cell-ui-active', titleVisible);
+        if (!shown) return;
+        const time = now / 1000;
+        const w = cellUi.w, h = cellUi.h, cx = w * .5;
+        const g = cellUiCtx;
+        g.clearRect(0, 0, w, h);
+        g.fillStyle = 'rgba(0,0,0,.72)'; g.fillRect(0, 0, w, h);
+        const gradient = g.createRadialGradient(cx, h * .48, 4, cx, h * .48, Math.max(w, h) * .62);
+        gradient.addColorStop(0, 'rgba(45,20,35,.18)'); gradient.addColorStop(1, 'rgba(0,0,0,.25)');
+        g.fillStyle = gradient; g.fillRect(0, 0, w, h);
+        for (let i = 0; i < 9; i++) {
+          const x = (i * 79 + 25) % w, y = h * (i % 2 ? .14 : .83) + Math.sin(time + i) * 3, r = 6 + i % 4;
+          g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = 'rgba(52,25,38,.18)'; g.fill();
+          g.strokeStyle = 'rgba(84,45,62,.28)'; g.lineWidth = 1; g.stroke();
+        }
+        for (let i = 0; i < 40; i++) {
+          const x = (i * 71 + Math.sin(time * .28 + i) * 3) % w;
+          const y = (i * 47 + Math.cos(time * .23 + i * 2) * 4) % h;
+          g.fillStyle = 'rgba(126,72,97,.38)'; g.fillRect(Math.round(x), Math.round(y), 1, 1);
+        }
+        const cells = makeCellLayout(time);
+        cellUi.echoes = cellUi.echoes.filter(e => e.age < .48);
+        cellUi.echoes.forEach(e => {
+          const p = e.age / .48; g.globalAlpha = 1 - p; g.strokeStyle = e.color; g.lineWidth = 1;
+          g.beginPath(); g.ellipse(e.x, e.y, e.rx + p * 9, e.ry + p * 7, 0, 0, Math.PI * 2); g.stroke();
+        });
+        g.globalAlpha = 1;
+        cells.forEach(c => drawFloatingCell(c, time));
+        cellUi.echoes.forEach(e => { e.age += Math.min(.05, 1 / 60); });
+      }
+
+      cellUiCanvas.addEventListener('pointermove', (event) => {
+        const rect = cellUiCanvas.getBoundingClientRect();
+        cellUi.pointer.x = (event.clientX - rect.left) * cellUi.w / rect.width;
+        cellUi.pointer.y = (event.clientY - rect.top) * cellUi.h / rect.height;
+        const hit = cellHitTest(cellUi.pointer.x, cellUi.pointer.y);
+        cellUiCanvas.style.cursor = hit ? 'pointer' : 'default';
+      });
+      cellUiCanvas.addEventListener('pointerleave', () => { cellUi.pointer.x = cellUi.pointer.y = -999; });
+      cellUiCanvas.addEventListener('pointerdown', (event) => {
+        if (cellUiCanvas.style.display === 'none') return;
+        event.preventDefault();
+        const rect = cellUiCanvas.getBoundingClientRect();
+        cellUi.pointer.x = (event.clientX - rect.left) * cellUi.w / rect.width;
+        cellUi.pointer.y = (event.clientY - rect.top) * cellUi.h / rect.height;
+        const hit = cellHitTest(cellUi.pointer.x, cellUi.pointer.y);
+        if (!hit) return;
+        cellUi.focusIndex = cellUi.cells.indexOf(hit);
+        cellUiCanvas.focus({ preventScroll: true });
+        activateFloatingCell(hit);
+      });
+      cellUiCanvas.addEventListener('keydown', (event) => {
+        if (cellUiCanvas.style.display === 'none') return;
+        if (joinBox.style.display === 'flex') {
+          if (event.key === 'Enter') { event.preventDefault(); codeInput.value = cellUi.code; joinBtn.click(); return; }
+          if (event.key === 'Escape') { event.preventDefault(); openJoinBtn.click(); return; }
+          if (event.key === 'Backspace') { event.preventDefault(); cellUi.code = cellUi.code.slice(0, -1); codeInput.value = cellUi.code; return; }
+          const char = event.key.toUpperCase();
+          if (char.length === 1 && cellCodeChars.includes(char) && cellUi.code.length < 4) { event.preventDefault(); cellUi.code += char; codeInput.value = cellUi.code; }
+          return;
+        }
+        const current = cellUi.cells[cellUi.focusIndex];
+        if (event.key === 'ArrowRight' || event.key === 'ArrowDown') { event.preventDefault(); cellUi.focusIndex = (cellUi.focusIndex + 1) % cellUi.cells.length; }
+        else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') { event.preventDefault(); cellUi.focusIndex = (cellUi.focusIndex - 1 + cellUi.cells.length) % cellUi.cells.length; }
+        else if (event.key === 'Enter' && current) { event.preventDefault(); activateFloatingCell(current); }
+      });
+
+
       function loop(now) {
         const dt = Math.min((now - lastTime) / 1000, 0.05);
         lastTime = now;
@@ -4547,6 +4831,7 @@
 
         renderFrame(now / 1000, activeList);
         renderProceduralJoystick(dt, now / 1000);
+        renderFloatingMenuUI(now);
         requestAnimationFrame(loop);
       }
 
