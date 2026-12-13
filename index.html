@@ -1266,6 +1266,62 @@
       function sfxCutsceneFuse() {
         playTone(330, 880, 0.45, 'triangle', 0.09);
       }
+      function sfxPreRaceBuildup() {
+        const ctxA = ensureSfxCtx();
+        if (!ctxA) return;
+        const t = ctxA.currentTime;
+        const osc = ctxA.createOscillator();
+        const g = ctxA.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(58, t);
+        osc.frequency.exponentialRampToValueAtTime(175, t + 0.45);
+        g.gain.setValueAtTime(0.01, t);
+        g.gain.linearRampToValueAtTime(0.08, t + 0.42);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+        osc.connect(g);
+        g.connect(ctxA.destination);
+        osc.start(t);
+        osc.stop(t + 0.52);
+      }
+
+      function sfxPreRaceFlash() {
+        const ctxA = ensureSfxCtx();
+        if (!ctxA) return;
+        const t = ctxA.currentTime;
+
+        const osc = ctxA.createOscillator();
+        const g = ctxA.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(190, t);
+        osc.frequency.exponentialRampToValueAtTime(42, t + 0.35);
+        g.gain.setValueAtTime(0.16, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+        osc.connect(g);
+        g.connect(ctxA.destination);
+        osc.start(t);
+        osc.stop(t + 0.4);
+
+        const bufSize = Math.floor(ctxA.sampleRate * 0.45);
+        const buf = ctxA.createBuffer(1, bufSize, ctxA.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+        const noise = ctxA.createBufferSource();
+        noise.buffer = buf;
+
+        const filter = ctxA.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(950, t);
+        filter.frequency.exponentialRampToValueAtTime(240, t + 0.45);
+        filter.Q.value = 1.4;
+
+        const ng = ctxA.createGain();
+        ng.gain.setValueAtTime(0.14, t);
+        ng.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+        noise.connect(filter);
+        filter.connect(ng);
+        ng.connect(ctxA.destination);
+        noise.start(t);
+      }
       function sfxWin() {
         const notes = [523.25, 659.25, 783.99, 1046.5];
         notes.forEach((n, i) => playTone(n, n, 0.2, 'square', 0.075, i * 0.09));
@@ -2027,6 +2083,10 @@
         let released = false;
         let step = 0;
         let goFired = false;
+        let portalX = 18;
+        let squeeze = 0;
+        let flashAlpha = 0;
+        let camOffsetX = 0;
 
         function start({ racers: list, callbacks } = {}) {
           active = true;
@@ -2036,10 +2096,13 @@
           released = false;
           step = 0;
           goFired = false;
+          squeeze = 0;
+          flashAlpha = 0;
           ambientSwarm = [];
           document.body.classList.add('pre-race');
 
-          const portalX = Math.max(14, startPos.x - 52);
+          portalX = Math.max(16, startPos.x - 68);
+          camOffsetX = Math.max(-20, portalX - vw * 0.14);
           racersRef.forEach((r, idx) => {
             r.slotX = startPos.x + Math.floor(idx / 6) * -16;
             r.slotY = startPos.y + ((idx % 6) - 2.5) * 16;
@@ -2058,12 +2121,12 @@
             }
           });
 
-          for (let i = 0; i < 12; i++) {
+          for (let i = 0; i < 14; i++) {
             const s = createRacer('amb-' + i, '', false, false, i);
             s.x = portalX;
             s.y = startPos.y;
             s.alpha = 0;
-            s.slotX = startPos.x + 28 + Math.random() * 65;
+            s.slotX = startPos.x + 35 + Math.random() * 80;
             s.slotY = startPos.y + (Math.random() - 0.5) * 95;
             ambientSwarm.push(s);
           }
@@ -2097,11 +2160,34 @@
 
         function update(dt) {
           if (!active) return elapsed;
-          elapsed += Math.min(dt, 0.05);
+          const stepDt = Math.min(dt, 0.05);
+          elapsed += stepDt;
+          flashAlpha = Math.max(0, flashAlpha - stepDt * 2.1);
+
+          if (elapsed < 0.52) {
+            squeeze = (elapsed / 0.52) * 18 + Math.sin(elapsed * 42) * 3.5;
+            camShake = Math.max(camShake, 0.65);
+          } else {
+            squeeze *= Math.exp(-7 * stepDt);
+          }
 
           if (elapsed >= 0.52 && !released) {
             released = true;
-            const portalX = Math.max(14, startPos.x - 52);
+            flashAlpha = 1;
+            shockwaves.push({ x: portalX + 2, y: startPos.y, r: 4, maxR: vw * 0.65, alpha: 1 });
+            shockwaves.push({ x: portalX + 2, y: startPos.y, r: 2, maxR: vw * 0.42, alpha: 0.85 });
+            for (let i = 0; i < 65; i++) {
+              const a = (Math.random() - 0.5) * 1.15;
+              const speed = 70 + Math.random() * 210;
+              particles.push({
+                x: portalX,
+                y: startPos.y + (Math.random() - 0.5) * 14,
+                vx: Math.cos(a) * speed,
+                vy: Math.sin(a) * speed,
+                life: 0.4 + Math.random() * 0.5,
+                color: i % 4 === 0 ? '#ffe680' : '#ffffff'
+              });
+            }
             racersRef.forEach((r, idx) => {
               r.alpha = 1;
               const spread = (((worldSeed + idx * 379) % 1000) / 1000 - 0.5) * 0.72;
@@ -2148,6 +2234,13 @@
             });
           }
 
+          const startCamX = Math.max(-20, portalX - vw * 0.14);
+          const endCamX = Math.max(-20, startPos.x - vw * 0.36);
+          const targetCamX = elapsed < 0.52
+            ? startCamX
+            : startCamX + (endCamX - startCamX) * Math.min(1, (elapsed - 0.52) / 1.4);
+          camOffsetX += (targetCamX - camOffsetX) * (1 - Math.exp(-3.5 * stepDt));
+
           if (elapsed >= 2.55 && step === 0) { step = 1; cbs.onCountdown?.(1); }
           if (elapsed >= 3.22 && step === 1) { step = 2; cbs.onCountdown?.(2); }
           if (elapsed >= 3.88 && step === 2) { step = 3; cbs.onCountdown?.(3); }
@@ -2174,12 +2267,23 @@
         function stop() {
           active = false;
           ambientSwarm = [];
+          flashAlpha = 0;
+          squeeze = 0;
           racersRef.forEach((r) => { r.alpha = 1; });
           racersRef = [];
           document.body.classList.remove('pre-race');
         }
 
-        return { start, update, resume, stop, getAmbient:() => (active ? ambientSwarm : []) };
+        function getState() {
+          const portalGlow = !active ? 0 : (
+            elapsed < 0.52
+              ? 26 + (elapsed / 0.52) * 32
+              : Math.max(0, 68 - (elapsed - 0.52) * 30)
+          );
+          return { active, elapsed, squeeze, flashAlpha, portalX, portalGlow, camX: camOffsetX };
+        }
+
+        return { start, update, resume, stop, getState, getAmbient:() => (active ? ambientSwarm : []) };
       })();
 
       // ==================== ATTRACT MODE DEMO SPERMS ====================
@@ -3270,12 +3374,7 @@
           countdownStep: 0,
           goShown: false,
           waitingForHost: mode === 'multi' && !isHost,
-          hostWaitElapsed: 0,
-          pixels: Array.from({ length: 65 }, () => ({
-            angle: (Math.random() - 0.5) * 1.15,
-            speed: 70 + Math.random() * 210,
-            size: Math.random() < 0.72 ? 1 : 2
-          }))
+          hostWaitElapsed: 0
         };
         bannerEl.style.display = 'none';
         bannerEl.classList.remove('bottom-dock', 'race-go-banner');
@@ -3287,25 +3386,11 @@
         PreRaceCutscene.start({
           racers: Array.from(racers.values()),
           callbacks: {
-            onStart: () => sfxHeartbeat(),
-            onRelease: (actualRacers) => {
-              sfxCutsceneFuse();
-              camShake = Math.max(camShake, 4.5);
+            onStart: () => sfxPreRaceBuildup(),
+            onRelease: () => {
+              sfxPreRaceFlash();
+              camShake = 4.6;
               try { navigator.vibrate?.([18, 28, 34]); } catch (_) {}
-              actualRacers.forEach((r) => {
-                shockwaves.push({ x:r.x, y:r.y, r:3, maxR:48, alpha:0.95 });
-                for (let i = 0; i < 8; i++) {
-                  const a = (Math.random() - 0.5) * 1.3;
-                  const speed = 55 + Math.random() * 100;
-                  particles.push({
-                    x: r.x - 4,
-                    y: r.y + (Math.random() - 0.5) * 8,
-                    vx: -Math.cos(a) * speed,
-                    vy: Math.sin(a) * speed,
-                    life: 0.25 + Math.random() * 0.35
-                  });
-                }
-              });
             },
             onCountdown: (step) => {
               if (startFlash && startFlash.sequence === sequence) {
@@ -3977,15 +4062,32 @@
         }
       }
 
-      // Smooth rounded quadratic wall curve helper (zero spikes!)
-      function traceSmoothWall(pts, minIdx, maxIdx, camX, camY, yShift = 0) {
-        ctx.moveTo(pts[minIdx].x - camX, pts[minIdx].y - camY + yShift);
-        for (let i = minIdx; i < maxIdx; i++) {
-          const xc = ((pts[i].x + pts[i + 1].x) * 0.5) - camX;
-          const yc = ((pts[i].y + pts[i + 1].y) * 0.5) - camY + yShift;
-          ctx.quadraticCurveTo(pts[i].x - camX, pts[i].y - camY + yShift, xc, yc);
+      // Smooth rounded quadratic wall curve helper (zero spikes!) with a pre-race portal pinch.
+      function getWallPoint(pts, i, yShift, pre) {
+        const pt = pts[i];
+        let y = pt.y + yShift;
+        if (pre.active && pt.x < pre.portalX + 75) {
+          const pinchZone = Math.exp(-Math.pow((pt.x - pre.portalX) / 28, 2));
+          const maxPinch = Math.max(0, Math.abs(startPos.y - pt.y) - 4);
+          const pinchAmt = Math.min(maxPinch, pinchZone * (32 + pre.squeeze * 2.2));
+          y += (pt.y < startPos.y ? pinchAmt : -pinchAmt);
         }
-        ctx.lineTo(pts[maxIdx].x - camX, pts[maxIdx].y - camY + yShift);
+        return { x: pt.x, y };
+      }
+
+      function traceSmoothWall(pts, minIdx, maxIdx, camX, camY, yShift = 0) {
+        const pre = PreRaceCutscene.getState();
+        const p0 = getWallPoint(pts, minIdx, yShift, pre);
+        ctx.moveTo(p0.x - camX, p0.y - camY);
+        for (let i = minIdx; i < maxIdx; i++) {
+          const pa = getWallPoint(pts, i, yShift, pre);
+          const pb = getWallPoint(pts, i + 1, yShift, pre);
+          const xc = ((pa.x + pb.x) * 0.5) - camX;
+          const yc = ((pa.y + pb.y) * 0.5) - camY;
+          ctx.quadraticCurveTo(pa.x - camX, pa.y - camY, xc, yc);
+        }
+        const pLast = getWallPoint(pts, maxIdx, yShift, pre);
+        ctx.lineTo(pLast.x - camX, pLast.y - camY);
       }
 
       function drawLobbyChamber(camX, camY, time) {
@@ -4266,6 +4368,7 @@
 
       function renderFrame(time, activeList) {
         const me = racers.get(myId);
+        const pre = PreRaceCutscene.getState();
         const renderSperms = gamePhase === 'countdown'
           ? [...activeList, ...PreRaceCutscene.getAmbient()]
           : activeList;
@@ -4275,6 +4378,9 @@
           const ch = getLobbyChamber();
           focusX = ch.cx;
           focusY = ch.cy;
+        } else if (pre.active) {
+          focusX = pre.camX + vw * 0.5;
+          focusY = startPos.y;
         } else if (gamePhase === 'cutscene' || gamePhase === 'finished') {
           const returnProgress = gamePhase === 'finished'
             ? 1
@@ -4308,9 +4414,7 @@
         // Apply world zoom (1.0 normally, zoomed in during fertilization cutscene)
         ctx.save();
         ctx.translate(vw * 0.5, vh * 0.5);
-        const raceIntroT = startFlash ? startFlash.elapsed : 0;
-        const canalSqueeze = startFlash && raceIntroT < 0.52 ? 0.16 * Math.sin((raceIntroT / 0.52) * Math.PI * 0.5) : 0;
-        ctx.scale(camZoom, camZoom * (1 - canalSqueeze));
+        ctx.scale(camZoom, camZoom);
         ctx.translate(-vw * 0.5, -vh * 0.5);
 
         // 2. Lobby chamber or the race canal, rendered in the existing world canvas.
@@ -4321,7 +4425,8 @@
         // 3. Darkness mask (with matching zoom transform!)
         lightCtx.setTransform(1, 0, 0, 1, 0, 0);
         lightCtx.globalCompositeOperation = 'source-over';
-        lightCtx.fillStyle = '#000000';
+        lightCtx.clearRect(0, 0, vw, vh);
+        lightCtx.fillStyle = `rgba(0, 0, 0, ${pre.active ? Math.max(0.1, 1 - pre.flashAlpha) : 1})`;
         lightCtx.fillRect(0, 0, vw, vh);
 
         lightCtx.save();
@@ -4353,6 +4458,19 @@
           lightCtx.beginPath(); lightCtx.arc(px, py, 34, 0, Math.PI * 2); lightCtx.fill();
         }
 
+        if (pre.portalGlow > 2) {
+          const px = pre.portalX - camX;
+          const py = startPos.y - camY;
+          const pg = lightCtx.createRadialGradient(px, py, 2, px, py, pre.portalGlow);
+          pg.addColorStop(0, 'rgba(0,0,0,1)');
+          pg.addColorStop(0.55, 'rgba(0,0,0,0.55)');
+          pg.addColorStop(1, 'rgba(0,0,0,0)');
+          lightCtx.fillStyle = pg;
+          lightCtx.beginPath();
+          lightCtx.arc(px, py, pre.portalGlow, 0, Math.PI * 2);
+          lightCtx.fill();
+        }
+
         for (let i = 0; i < renderSperms.length; i++) {
           const r = renderSperms[i];
           if (r.alpha <= 0.05) continue;
@@ -4379,6 +4497,18 @@
         ctx.translate(-vw * 0.5, -vh * 0.5);
 
         ctx.globalCompositeOperation = 'lighter';
+        if (pre.portalGlow > 2) {
+          const px = pre.portalX - camX;
+          const py = startPos.y - camY;
+          const pGlow = ctx.createRadialGradient(px, py, 2, px, py, pre.portalGlow);
+          pGlow.addColorStop(0, 'rgba(255, 255, 255, 0.78)');
+          pGlow.addColorStop(0.5, 'rgba(255, 230, 128, 0.28)');
+          pGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = pGlow;
+          ctx.beginPath();
+          ctx.arc(px, py, pre.portalGlow, 0, Math.PI * 2);
+          ctx.fill();
+        }
         const eggAuraR = (cutscene.fused ? 105 : 68) + Math.sin(time * 2.8) * 6;
         const ag = ctx.createRadialGradient(ex, ey, 4, ex, ey, eggAuraR);
         ag.addColorStop(0, cutscene.fused ? 'rgba(255, 240, 170, 0.85)' : 'rgba(255, 250, 225, 0.55)');
@@ -4439,9 +4569,9 @@
 
         drawEggCell(camX, camY, time);
 
-        ctx.fillStyle = '#ffffff';
         for (let i = 0; i < particles.length; i++) {
           const p = particles[i];
+          ctx.fillStyle = p.color || '#ffffff';
           ctx.fillRect(Math.round(p.x - camX), Math.round(p.y - camY), 1, 1);
         }
 
@@ -4497,93 +4627,19 @@
           }
         }
 
-        if (startFlash) {
-          const t = startFlash.elapsed;
-          let flashAlpha = 0;
-          if (t >= 0.20 && t < 0.32) flashAlpha = 0.2 * Math.sin(((t - 0.20) / 0.12) * Math.PI);
-          else if (t >= 0.38 && t < 0.52) flashAlpha = 0.36 * Math.sin(((t - 0.38) / 0.14) * Math.PI);
-          else if (t >= 0.52 && t < 0.74) flashAlpha = 1;
-          else if (t >= 0.74 && t < 1.02) flashAlpha = Math.max(0, 1 - (t - 0.74) / 0.28);
-
+        if (pre.active || startFlash) {
+          const t = pre.active ? pre.elapsed : startFlash.elapsed;
           ctx.save();
           ctx.setTransform(1, 0, 0, 1, 0, 0);
           ctx.globalAlpha = 1;
           ctx.globalCompositeOperation = 'source-over';
-          const me = racers.get(myId);
-          if (me && t >= 0.18 && t < 0.57) {
-            const charge = Math.min(1, (t - 0.18) / 0.39);
-            const centerX = vw * 0.5 + (me.x - camX - vw * 0.5) * camZoom;
-            const centerY = vh * 0.5 + (me.y - camY - vh * 0.5) * camZoom;
-            const rippleR = 5 + charge * Math.min(vw, vh) * 0.42;
-            const ringAlpha = 0.82 * (1 - charge * 0.35);
-            ctx.fillStyle = `rgba(255,255,255,${ringAlpha})`;
-            for (let i = 0; i < 36; i += 2) {
-              const a = i / 36 * Math.PI * 2 + t * 0.8;
-              ctx.fillRect(Math.round(centerX + Math.cos(a) * rippleR), Math.round(centerY + Math.sin(a) * rippleR), 2, 2);
-            }
-            const tailProgress = Math.min(1, charge * 1.25);
-            me.spine.forEach((node, i) => {
-              const u = 1 - (i + 1) / me.spine.length;
-              if (Math.abs(u - tailProgress) > 0.09) return;
-              const px = vw * 0.5 + (node.x - camX - vw * 0.5) * camZoom;
-              const py = vh * 0.5 + (node.y - camY - vh * 0.5) * camZoom;
-              ctx.fillStyle = 'rgba(255,255,255,.95)';
-              ctx.fillRect(Math.round(px), Math.round(py), 2, 2);
-            });
-          }
-          if (t < 0.52) {
-            const squeeze = t / 0.52;
-            const portalY = Math.max(3, vh * (0.28 - squeeze * 0.22));
-            ctx.save();
-            ctx.lineWidth = 1.5;
-            for (let ring = 0; ring < 3; ring++) {
-              const rx = vw * (0.34 + ring * 0.045);
-              const ry = portalY + ring * 3;
-              ctx.strokeStyle = `rgba(58,28,43,${0.46 - ring * 0.08})`;
-              ctx.beginPath();
-              ctx.ellipse(vw * 0.5, vh * 0.5, rx, ry, 0, 0, Math.PI * 2);
-              ctx.stroke();
-            }
-            ctx.restore();
-          }
-          if (t < 0.56) {
-            const vignetteAlpha = 0.34 * (1 - t / 0.56);
-            const vignette = ctx.createRadialGradient(vw * 0.5, vh * 0.5, Math.min(vw, vh) * 0.22, vw * 0.5, vh * 0.5, Math.max(vw, vh) * 0.76);
-            vignette.addColorStop(0, 'rgba(0,0,0,0)');
-            vignette.addColorStop(1, `rgba(0,0,0,${vignetteAlpha})`);
-            ctx.fillStyle = vignette;
+
+          if (pre.flashAlpha > 0.01) {
+            ctx.fillStyle = `rgba(255, 255, 255, ${pre.flashAlpha})`;
             ctx.fillRect(0, 0, vw, vh);
           }
-          if (flashAlpha > 0) {
-            ctx.globalAlpha = flashAlpha;
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, vw, vh);
-          }
-          const waveAge = t - 0.52;
-          if (waveAge > 0 && waveAge < 0.82) {
-            const waveProgress = waveAge / 0.82;
-            const waveRadius = 4 + waveProgress * Math.hypot(vw, vh) * 0.44;
-            const waveOpacity = (1 - waveProgress) * (flashAlpha > 0.55 ? 0.9 : 0.5);
-            ctx.fillStyle = flashAlpha > 0.55
-              ? `rgba(15,12,18,${waveOpacity})`
-              : `rgba(255,255,255,${waveOpacity})`;
-            for (let i = 0; i < 48; i += 2) {
-              const a = i / 48 * Math.PI * 2;
-              ctx.fillRect(Math.round(vw * 0.5 + Math.cos(a) * waveRadius), Math.round(vh * 0.5 + Math.sin(a) * waveRadius), 2, 2);
-            }
-          }
-          const burstTime = Math.max(0, t - 0.52);
-          if (burstTime > 0 && burstTime < 0.82) {
-            startFlash.pixels.forEach((pixel) => {
-              const reach = pixel.speed * burstTime;
-              const px = vw * 0.5 + Math.cos(pixel.angle) * reach;
-              const py = vh * 0.5 + Math.sin(pixel.angle) * reach;
-              const opacity = Math.max(0, 1 - burstTime / 0.82);
-              ctx.fillStyle = `rgba(18,14,22,${opacity})`;
-              ctx.fillRect(Math.round(px), Math.round(py), pixel.size, pixel.size);
-            });
-          }
-          const countdownLabel = startFlash.waitingForHost && t >= 4.55
+
+          const countdownLabel = startFlash && startFlash.waitingForHost && t >= 4.5
             ? '1'
             : t >= 2.55 && t < 4.55
               ? (t < 3.22 ? '3' : t < 3.88 ? '2' : '1')
@@ -4591,17 +4647,15 @@
           if (countdownLabel) {
             const fontSize = Math.max(16, Math.min(28, Math.round(vh * 0.13)));
             const pulse = 1 + Math.sin(t * 9) * 0.035;
-            ctx.save();
-            ctx.translate(vw * 0.5, vh * 0.28);
+            ctx.translate(vw * 0.5, vh * 0.24);
             ctx.scale(pulse, pulse);
             ctx.font = `${fontSize}px "Press Start 2P", monospace`;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillStyle = '#ffffff';
-            ctx.shadowColor = 'rgba(255,230,128,.82)';
+            ctx.shadowColor = 'rgba(255, 230, 128, 0.82)';
             ctx.shadowBlur = 6;
             ctx.fillText(countdownLabel, 0, 0);
-            ctx.restore();
           }
           ctx.restore();
         }
@@ -4737,15 +4791,10 @@
 
         if (startFlash) {
           startFlash.elapsed = PreRaceCutscene.update(dt);
-          const zoomIn = Math.min(1, startFlash.elapsed / 0.52);
-          const zoomOut = Math.max(0, Math.min(1, (startFlash.elapsed - 1.25) / 0.48));
-          const targetZoom = 1 + 0.14 * (zoomIn - zoomOut);
-          camZoom += (targetZoom - camZoom) * (1 - Math.exp(-5 * dt));
           if (startFlash.goShown && startFlash.elapsed >= 5.2) {
             if (startFlash.sequence === raceSequence) bannerEl.style.display = 'none';
             bannerEl.classList.remove('race-go-banner');
             bannerTitle.style.color = '';
-            camZoom = 1;
             PreRaceCutscene.stop();
             startFlash = null;
           }
