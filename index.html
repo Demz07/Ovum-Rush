@@ -2073,12 +2073,11 @@
         return bot.atp > 65 && Math.random() < 0.04;
       }
 
-      // ==================== PRE-RACE RELEASE (REAL RACERS + AMBIENT SWARM) ====================
+      // ==================== PRE-RACE RELEASE (REAL RACERS ONLY) ====================
       const PreRaceCutscene = (() => {
         let active = false;
         let elapsed = 0;
         let racersRef = [];
-        let ambientSwarm = [];
         let cbs = {};
         let released = false;
         let step = 0;
@@ -2098,7 +2097,6 @@
           goFired = false;
           squeeze = 0;
           flashAlpha = 0;
-          ambientSwarm = [];
           document.body.classList.add('pre-race');
 
           portalX = 52;
@@ -2123,41 +2121,32 @@
             }
           });
 
-          for (let i = 0; i < 14; i++) {
-            const s = createRacer('amb-' + i, '', false, false, i);
-            s.x = portalX;
-            s.y = startPos.y;
-            s.alpha = 0;
-            s.slotX = startPos.x + 35 + Math.random() * 80;
-            s.slotY = startPos.y + (Math.random() - 0.5) * 95;
-            ambientSwarm.push(s);
-          }
           cbs.onStart?.();
         }
 
-        function stepSwarmEntity(s, tx, ty, effortT, dt, alignRight) {
-          const dx = tx - s.x;
-          const dy = ty - s.y;
+        function stepPreRaceRacer(r, tx, ty, effortT, dt, alignRight) {
+          const dx = tx - r.x;
+          const dy = ty - r.y;
           const dist = Math.hypot(dx, dy);
-          s.effort += (effortT - s.effort) * (1 - Math.exp(-5 * dt));
-          const wantA = (alignRight && dist < 14) ? 0 : (dist > 4 ? Math.atan2(dy, dx) : s.angle);
-          const diff = wrapAngle(wantA - s.angle);
-          s.angularVel += (diff * 18 - s.angularVel * 6) * dt;
-          s.angle = wrapAngle(s.angle + s.angularVel * dt);
-          s.phase += (12 + s.effort * 15) * dt;
-          const thrust = (38 + s.effort * 98) * (1 + 0.14 * Math.cos(s.phase * 2));
-          s.vx += Math.cos(s.angle) * thrust * dt;
-          s.vy += Math.sin(s.angle) * thrust * dt;
+          r.effort += (effortT - r.effort) * (1 - Math.exp(-5 * dt));
+          const wantA = (alignRight && dist < 14) ? 0 : (dist > 4 ? Math.atan2(dy, dx) : r.angle);
+          const diff = wrapAngle(wantA - r.angle);
+          r.angularVel += (diff * 18 - r.angularVel * 6) * dt;
+          r.angle = wrapAngle(r.angle + r.angularVel * dt);
+          r.phase += (12 + r.effort * 15) * dt;
+          const thrust = (38 + r.effort * 98) * (1 + 0.14 * Math.cos(r.phase * 2));
+          r.vx += Math.cos(r.angle) * thrust * dt;
+          r.vy += Math.sin(r.angle) * thrust * dt;
           const drag = Math.exp(-3.8 * dt);
-          s.vx *= drag;
-          s.vy *= drag;
-          s.x += s.vx * dt;
-          s.y += s.vy * dt;
-          resolveWallChainCollision(s, topWall, true, 4.2);
-          resolveWallChainCollision(s, botWall, false, 4.2);
-          updateSpine(s, dt);
-          s.tx = s.x;
-          s.ty = s.y;
+          r.vx *= drag;
+          r.vy *= drag;
+          r.x += r.vx * dt;
+          r.y += r.vy * dt;
+          resolveWallChainCollision(r, topWall, true, 4.2);
+          resolveWallChainCollision(r, botWall, false, 4.2);
+          updateSpine(r, dt);
+          r.tx = r.x;
+          r.ty = r.y;
         }
 
         function update(dt) {
@@ -2178,61 +2167,52 @@
             flashAlpha = 1;
             shockwaves.push({ x: portalX + 2, y: startPos.y, r: 4, maxR: vw * 0.65, alpha: 1 });
             shockwaves.push({ x: portalX + 2, y: startPos.y, r: 2, maxR: vw * 0.42, alpha: 0.85 });
-            for (let i = 0; i < 65; i++) {
-              const a = (Math.random() - 0.5) * 1.15;
-              const speed = 70 + Math.random() * 210;
+
+            const dropCount = Math.min(48, 12 + racersRef.length * 6);
+            for (let i = 0; i < dropCount; i++) {
+              const a = (Math.random() - 0.5) * 1.05;
+              const speed = 70 + Math.random() * 195;
               particles.push({
                 x: portalX,
-                y: startPos.y + (Math.random() - 0.5) * 14,
+                y: startPos.y + (Math.random() - 0.5) * 10,
                 vx: Math.cos(a) * speed,
                 vy: Math.sin(a) * speed,
-                life: 0.4 + Math.random() * 0.5,
+                life: 0.4 + Math.random() * 0.45,
                 color: i % 4 === 0 ? '#ffe680' : '#ffffff'
               });
             }
+
+            // Only the actual racers in this session burst out; launch vectors are deterministic for multiplayer sync.
+            const total = racersRef.length;
             racersRef.forEach((r, idx) => {
               r.alpha = 1;
-              const spread = (((worldSeed + idx * 379) % 1000) / 1000 - 0.5) * 0.72;
-              const jet = 215 + ((worldSeed + idx * 613) % 95);
-              r.x = portalX + (idx % 3) * 3;
-              r.y = startPos.y + (idx - (racersRef.length - 1) * 0.5) * 1.2;
+              const fan = total > 1 ? (idx / (total - 1) - 0.5) : 0;
+              const spread = fan * 0.68 + ((((worldSeed + idx * 379) % 1000) / 1000) - 0.5) * 0.14;
+              const jet = 215 + (idx % 3) * 28;
+              r.x = portalX + (idx % 2) * 3;
+              r.y = startPos.y + fan * 8;
               r.tx = r.x;
               r.ty = r.y;
               r.vx = Math.cos(spread) * jet;
               r.vy = Math.sin(spread) * jet;
               r.angle = spread;
-              r.effort = 1.35;
+              r.effort = 1.4;
               for (let k = 0; k < NUM_SEGMENTS; k++) {
                 r.spine[k].x = r.x - (k + 1) * 1.1;
                 r.spine[k].y = r.y;
               }
             });
-            ambientSwarm.forEach((s) => {
-              s.alpha = 0.85;
-              const spread = (Math.random() - 0.5) * 1.05;
-              const jet = 180 + Math.random() * 140;
-              s.x = portalX;
-              s.y = startPos.y + (Math.random() - 0.5) * 12;
-              s.vx = Math.cos(spread) * jet;
-              s.vy = Math.sin(spread) * jet;
-              s.angle = spread;
-              s.effort = 1.4;
-              for (let k = 0; k < NUM_SEGMENTS; k++) {
-                s.spine[k].x = s.x - (k + 1) * 1.1;
-                s.spine[k].y = s.y;
-              }
-            });
+
             cbs.onRelease?.(racersRef);
           }
 
           if (released && elapsed < 4.55) {
             racersRef.forEach((r) => {
-              if (elapsed < 1.35) stepSwarmEntity(r, r.slotX + 24, r.slotY, 1.28, dt, false);
-              else stepSwarmEntity(r, r.slotX, r.slotY, 0.34, dt, true);
-            });
-            ambientSwarm.forEach((s) => {
-              if (elapsed > 1.7) s.alpha = Math.max(0, s.alpha - 1.2 * dt);
-              if (s.alpha > 0.02) stepSwarmEntity(s, s.slotX, s.slotY, 0.9, dt, false);
+              if (elapsed < 1.35) {
+                stepPreRaceRacer(r, r.slotX + 24, r.slotY, 1.32, stepDt, false);
+              } else {
+                stepPreRaceRacer(r, r.slotX, r.slotY, 0.34, stepDt, true);
+              }
             });
           }
 
@@ -2268,7 +2248,6 @@
 
         function stop() {
           active = false;
-          ambientSwarm = [];
           flashAlpha = 0;
           squeeze = 0;
           racersRef.forEach((r) => { r.alpha = 1; });
@@ -2285,7 +2264,7 @@
           return { active, elapsed, squeeze, flashAlpha, portalX, portalGlow, camX: camOffsetX };
         }
 
-        return { start, update, resume, stop, getState, getAmbient:() => (active ? ambientSwarm : []) };
+        return { start, update, resume, stop, getState };
       })();
 
       // ==================== ATTRACT MODE DEMO SPERMS ====================
@@ -4116,11 +4095,6 @@
         }
         ctx.closePath();
         ctx.fill();
-        ctx.strokeStyle = '#3a1c2b';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.fillStyle = '#54263b';
-        ctx.fillRect(Math.round(cx + ch.rx - 1), Math.round(cy - 12), 2, 24);
       }
 
       function drawMucosalCanal(camX, camY, time) {
@@ -4377,9 +4351,7 @@
       function renderFrame(time, activeList) {
         const me = racers.get(myId);
         const pre = PreRaceCutscene.getState();
-        const renderSperms = gamePhase === 'countdown'
-          ? [...activeList, ...PreRaceCutscene.getAmbient()]
-          : activeList;
+        const renderSperms = activeList;
         let focusX = startPos.x + 80;
         let focusY = startPos.y;
         if (gamePhase === 'lobby') {
