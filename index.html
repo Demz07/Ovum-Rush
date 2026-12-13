@@ -4079,8 +4079,7 @@
         if (t >= 2.75 && !cutscene.bannerShown) {
           cutscene.bannerShown = true;
           gamePhase = 'finished';
-          bannerEl.classList.remove('race-go-banner');
-          bannerEl.classList.add('bottom-dock');
+          bannerEl.classList.remove('race-go-banner', 'bottom-dock');
           bannerEl.style.display = 'block';
           bannerTitle.style.color = cutscene.didWin ? '#ffe680' : '#ffffff';
           bannerTitle.textContent = cutscene.didWin ? 'YOU WIN!' : cutscene.winner.name.toUpperCase() + ' WINS!';
