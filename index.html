@@ -4286,8 +4286,7 @@
         if (t >= 5.85 && !cutscene.bannerShown) {
           cutscene.bannerShown = true;
           gamePhase = 'finished';
-          bannerEl.classList.remove('race-go-banner');
-          bannerEl.classList.add('bottom-dock');
+          bannerEl.classList.remove('race-go-banner', 'bottom-dock');
           bannerEl.style.display = 'block';
           bannerTitle.style.color = cutscene.didWin ? '#ffe680' : '#ffffff';
           bannerTitle.textContent = cutscene.didWin ? 'YOU WIN!' : cutscene.winner.name.toUpperCase() + ' WINS!';
@@ -4743,9 +4742,9 @@
           focusX = pre.camX + vw * 0.5;
           focusY = startPos.y;
         } else if (gamePhase === 'cutscene' || gamePhase === 'finished') {
+          // Keep the egg and the finish action centered throughout the cutscene.
           focusX = eggCell.x;
-          // Keep the fertilization action centered, nudging it above the bottom banner.
-          focusY = eggCell.y + (cutscene.bannerShown ? 18 : 0);
+          focusY = eggCell.y;
         } else if (me) {
           focusX = me.x + me.vx * 0.16;
           focusY = me.y + me.vy * 0.16;
